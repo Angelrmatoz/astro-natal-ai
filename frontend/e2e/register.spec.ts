@@ -11,7 +11,13 @@ test('creates the account and the chart in one flow', async ({ page }) => {
       body: JSON.stringify({ ...session, tokenType: 'Bearer' }),
     }),
   )
-  await page.route('**/api/auth/csrf', (route) => route.fulfill({ status: 204, body: '' }))
+  await page.route('**/api/auth/csrf', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ token: 'test-csrf-token' }),
+    }),
+  )
   await page.route('**/api/geocoding/search**', (route) =>
     route.fulfill({
       status: 200,

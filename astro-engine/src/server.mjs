@@ -1,10 +1,15 @@
 import { createServer } from 'node:http';
+import { pathToFileURL } from 'node:url';
 import { health, natalChart, transits } from './astro.mjs';
 
 const PORT = Number(process.env.PORT ?? process.env.ASTRO_ENGINE_PORT ?? 3001);
+const HOST = process.env.ASTRO_ENGINE_HOST ?? '127.0.0.1';
+const TOKEN = process.env.ASTRO_ENGINE_TOKEN ?? '';
 const MAX_BODY_BYTES = 1024 * 1024;
+const MAX_PLANETS = 20;
 
 class BadRequest extends Error {}
+class Unauthorized extends Error {}
 
 function isValidDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
@@ -40,7 +45,7 @@ function requireNumber(value, name, min, max) {
   return value;
 }
 
-function parseChartRequest(body) {
+export function parseChartRequest(body) {
   if (!isValidDate(body?.fecha)) {
     throw new BadRequest('"fecha" debe tener formato YYYY-MM-DD');
   }
@@ -66,9 +71,28 @@ function parseChartRequest(body) {
   };
 }
 
-function parseTransitRequest(body) {
+export function parseTransitRequest(body) {
   if (!body?.carta || typeof body.carta !== 'object' || !Array.isArray(body.carta.planets)) {
     throw new BadRequest('"carta" debe ser una carta natal con "planets"');
+  }
+  const planets = body.carta.planets;
+  if (planets.length === 0 || planets.length > MAX_PLANETS) {
+    throw new BadRequest(`"carta.planets" debe tener entre 1 y ${MAX_PLANETS} elementos`);
+  }
+  for (const planet of planets) {
+    if (
+      !planet ||
+      typeof planet.name !== 'string' ||
+      planet.name.trim() === '' ||
+      typeof planet.longitude !== 'number' ||
+      !Number.isFinite(planet.longitude)
+    ) {
+      throw new BadRequest('Cada planeta debe tener "name" y "longitude" numérico');
+    }
+  }
+  const timezone = body.carta.meta?.timezone;
+  if (timezone !== undefined && !isValidTimezone(timezone)) {
+    throw new BadRequest('"carta.meta.timezone" debe ser una zona IANA válida');
   }
   const fecha = body.fecha ?? new Date().toISOString().slice(0, 10);
   if (!isValidDate(fecha)) {
@@ -115,7 +139,20 @@ function send(response, status, payload) {
   response.end(json);
 }
 
-async function route(request, response) {
+export function isAuthorized(request, expectedToken = TOKEN) {
+  if (!expectedToken) {
+    return true;
+  }
+  return request.headers.authorization === `Bearer ${expectedToken}`;
+}
+
+function requireAuthorized(request) {
+  if (!isAuthorized(request, TOKEN)) {
+    throw new Unauthorized('No autorizado');
+  }
+}
+
+export async function route(request, response) {
   const path = new URL(request.url, 'http://localhost').pathname;
 
   if (request.method === 'GET' && path === '/health') {
@@ -123,10 +160,12 @@ async function route(request, response) {
     return;
   }
   if (request.method === 'POST' && path === '/natal-chart') {
+    requireAuthorized(request);
     send(response, 200, natalChart(parseChartRequest(await readBody(request))));
     return;
   }
   if (request.method === 'POST' && path === '/transits') {
+    requireAuthorized(request);
     const { carta, fecha } = parseTransitRequest(await readBody(request));
     send(response, 200, transits(carta, fecha));
     return;
@@ -134,8 +173,12 @@ async function route(request, response) {
   send(response, 404, { error: 'Ruta no encontrada' });
 }
 
-const server = createServer((request, response) => {
+export const server = createServer((request, response) => {
   route(request, response).catch((error) => {
+    if (error instanceof Unauthorized) {
+      send(response, 401, { error: 'No autorizado' });
+      return;
+    }
     if (error instanceof BadRequest) {
       send(response, 400, { error: error.message });
       return;
@@ -145,6 +188,9 @@ const server = createServer((request, response) => {
   });
 });
 
-server.listen(PORT, () => {
-  console.log(`astro-engine escuchando en http://localhost:${PORT}`);
-});
+const isMain = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (isMain) {
+  server.listen(PORT, HOST, () => {
+    console.log(`astro-engine escuchando en http://${HOST}:${PORT}`);
+  });
+}

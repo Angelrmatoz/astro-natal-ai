@@ -29,9 +29,11 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final LoginRateLimiter loginRateLimiter;
+    private final RegistrationRateLimiter registrationRateLimiter;
 
     @Transactional
-    public AuthResponse register(RegisterRequest request) {
+    public AuthResponse register(RegisterRequest request, String clientKey) {
+        registrationRateLimiter.checkAndRecord(clientKey);
         String email = normalizeEmail(request.email());
         if (userRepository.existsByEmail(email)) {
             throw new EmailAlreadyUsedException(email);
@@ -50,11 +52,10 @@ public class AuthService {
     public AuthResponse login(LoginRequest request, String clientKey) {
         String email = normalizeEmail(request.email());
         String limiterKey = email + "|" + clientKey;
-        loginRateLimiter.check(limiterKey);
+        loginRateLimiter.checkAndRecord(limiterKey);
 
         Optional<User> found = userRepository.findByEmail(email);
         if (found.isEmpty() || !passwordEncoder.matches(request.password(), found.get().getPasswordHash())) {
-            loginRateLimiter.recordFailure(limiterKey);
             throw new BadCredentialsException("Credenciales inválidas");
         }
 

@@ -16,7 +16,13 @@ test('logs in and lands on the dashboard', async ({ page }) => {
       body: JSON.stringify({ ...session, tokenType: 'Bearer' }),
     }),
   )
-  await page.route('**/api/auth/csrf', (route) => route.fulfill({ status: 204, body: '' }))
+  await page.route('**/api/auth/csrf', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ token: 'test-csrf-token' }),
+    }),
+  )
   await page.route('**/api/charts/me', (route) =>
     route.fulfill({
       status: 404,

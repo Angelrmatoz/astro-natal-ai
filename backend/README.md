@@ -59,16 +59,19 @@ Los valores reales vienen de:
 | `DB_PORT` | Puerto de PostgreSQL |
 | `POSTGRES_DB` | Base de datos |
 | `POSTGRES_USER` | Usuario |
-| `POSTGRES_PASSWORD` | Contraseña |
+| `POSTGRES_PASSWORD` | Contraseña; obligatoria, sin default en Compose |
 | `JWT_SECRET` | Secreto HS256, mínimo 32 bytes |
 | `JWT_TTL` | Duración, por ejemplo `PT24H` |
 | `JWT_ISSUER` | Emisor del JWT |
 | `GEOCODING_URL` | Base de Open-Meteo |
 | `ASTRO_ENGINE_URL` | URL interna del motor |
+| `ASTRO_ENGINE_TOKEN` | Token compartido con el motor; obligatorio si no es loopback |
 | `GOOGLE_AI_API_KEY` | API key de Google AI Studio |
 | `GOOGLE_AI_MODEL` | Modelo principal: `gemma-4-31b-it` |
 | `GOOGLE_AI_FALLBACK_MODEL` | Fallback: `gemma-4-26b-a4b-it` |
 | `GOOGLE_AI_TIMEOUT_SECONDS` | Timeout de la llamada a IA, en segundos (300) |
+| `AI_DAILY_LIMIT` | Lecturas de IA por usuario y día (10) |
+| `AUTH_REGISTRATION_LIMIT` | Registros por IP y hora (20) |
 | `CORS_ALLOWED_ORIGINS` | Origen permitido del frontend |
 
 `.env.example` contiene todas las claves con valores de ejemplo. El `.env` real no se versiona.
@@ -120,7 +123,7 @@ También puedes ejecutar `BackendApplication` desde IntelliJ con perfil `dev` y 
 | `POST` | `/api/auth/login` | Login, cookie de sesión y token |
 | `POST` | `/api/auth/logout` | Revoca la sesión y borra la cookie |
 | `GET` | `/api/auth/me` | Usuario de la sesión actual |
-| `GET` | `/api/auth/csrf` | Emite la cookie CSRF |
+| `GET` | `/api/auth/csrf` | Emite la cookie CSRF y devuelve el token |
 | `GET` | `/api/geocoding/search?q=` | Sugerencias de ciudades con coordenadas y zona horaria (público) |
 | `PATCH` | `/api/users/me` | Actualizar nombre y zona horaria del perfil |
 | `POST` | `/api/charts` | Crear o actualizar la carta |
@@ -136,8 +139,8 @@ Los errores usan `application/problem+json` (`ProblemDetail`).
 - Contraseñas con BCrypt (coste 10, sal por usuario). Mínimo 12 caracteres.
 - JWT HS256 de 24 h con `jti`; el navegador lo recibe en cookie `HttpOnly` (`AUTH_TOKEN`). El campo `token` de la respuesta queda para clientes API.
 - Cada token tiene fila en `auth_sessions`; `POST /api/auth/logout` la revoca y el filtro rechaza tokens revocados.
-- CSRF de doble envío: cookie `XSRF-TOKEN` + header `X-XSRF-TOKEN` en métodos que mutan cuando la autenticación viaja por cookie.
-- Login limitado a 5 intentos por correo e IP cada 15 minutos.
+- CSRF de doble envío: cookie `XSRF-TOKEN` + header `X-XSRF-TOKEN` en métodos que mutan cuando la autenticación viaja por cookie. `GET /api/auth/csrf` devuelve el mismo token en el cuerpo para el SPA cuando el frontend y la API están en hosts distintos.
+- Login limitado a 5 intentos por correo e IP cada 15 minutos; registro limitado por IP (`AUTH_REGISTRATION_LIMIT`, 20/hora por defecto); lecturas de IA con cuota diaria (`AI_DAILY_LIMIT`, 10 por defecto).
 - `AUTH_COOKIE_SECURE` y `AUTH_COOKIE_SAME_SITE`: en producción `true` y `None` (frontend y backend en dominios distintos, siempre sobre HTTPS).
 
 ## Smoke manual

@@ -12,6 +12,10 @@ export type AuthResponse = {
   user: SessionUser
 }
 
+export type CsrfResponse = {
+  token: string
+}
+
 export type ChartPoint = {
   sign: string
   degree: number

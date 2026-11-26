@@ -1,4 +1,10 @@
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080'
+const API_URL = import.meta.env?.VITE_API_URL ?? 'http://localhost:8080'
+
+let csrfToken: string | null = null
+
+export function setCsrfToken(token: string | null) {
+  csrfToken = token
+}
 
 export class ApiError extends Error {
   readonly status: number
@@ -34,6 +40,21 @@ function readCookie(name: string) {
     ?.slice(prefix.length)
 }
 
+function currentCsrfToken() {
+  if (csrfToken) {
+    return csrfToken
+  }
+  const cookie = readCookie('XSRF-TOKEN')
+  if (!cookie) {
+    return null
+  }
+  try {
+    return decodeURIComponent(cookie)
+  } catch {
+    return cookie
+  }
+}
+
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const method = options.method ?? 'GET'
   const headers: Record<string, string> = { Accept: 'application/json' }
@@ -41,9 +62,9 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     headers['Content-Type'] = 'application/json'
   }
   if (MUTATING_METHODS.has(method)) {
-    const csrfToken = readCookie('XSRF-TOKEN')
-    if (csrfToken) {
-      headers['X-XSRF-TOKEN'] = decodeURIComponent(csrfToken)
+    const token = currentCsrfToken()
+    if (token) {
+      headers['X-XSRF-TOKEN'] = token
     }
   }
 

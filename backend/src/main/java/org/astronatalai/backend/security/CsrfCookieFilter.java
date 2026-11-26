@@ -27,6 +27,7 @@ public class CsrfCookieFilter extends OncePerRequestFilter {
 
     public static final String CSRF_COOKIE = "XSRF-TOKEN";
     public static final String CSRF_HEADER = "X-XSRF-TOKEN";
+    public static final String CSRF_ATTRIBUTE = CsrfCookieFilter.class.getName() + ".token";
 
     private static final Set<String> SAFE_METHODS = Set.of("GET", "HEAD", "OPTIONS", "TRACE");
 
@@ -63,17 +64,19 @@ public class CsrfCookieFilter extends OncePerRequestFilter {
     }
 
     private void ensureCsrfCookie(HttpServletRequest request, HttpServletResponse response) {
-        if (cookieValue(request, CSRF_COOKIE) != null) {
-            return;
+        String token = cookieValue(request, CSRF_COOKIE);
+        if (token == null) {
+            token = UUID.randomUUID().toString();
+            ResponseCookie cookie = ResponseCookie.from(CSRF_COOKIE, token)
+                    .httpOnly(false)
+                    .secure(cookieProperties.isSecure())
+                    .sameSite(cookieProperties.getSameSite())
+                    .path("/")
+                    .maxAge(Duration.ofHours(8))
+                    .build();
+            response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
         }
-        ResponseCookie cookie = ResponseCookie.from(CSRF_COOKIE, UUID.randomUUID().toString())
-                .httpOnly(false)
-                .secure(cookieProperties.isSecure())
-                .sameSite(cookieProperties.getSameSite())
-                .path("/")
-                .maxAge(Duration.ofHours(8))
-                .build();
-        response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+        request.setAttribute(CSRF_ATTRIBUTE, token);
     }
 
     private static String cookieValue(HttpServletRequest request, String name) {

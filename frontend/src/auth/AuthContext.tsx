@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import { UNAUTHORIZED_EVENT, apiRequest } from '../api/client'
-import type { AuthResponse, SessionUser } from '../api/types'
+import { UNAUTHORIZED_EVENT, apiRequest, setCsrfToken } from '../api/client'
+import type { AuthResponse, CsrfResponse, SessionUser } from '../api/types'
 import { AuthContext } from './context'
 import { clearSession, loadSession, saveSession } from './session'
 import type { Session } from './session'
@@ -10,9 +10,13 @@ let csrfRequest: Promise<unknown> | null = null
 
 function ensureCsrfCookie() {
   if (!csrfRequest) {
-    csrfRequest = apiRequest('/api/auth/csrf').catch(() => {
-      csrfRequest = null
-    })
+    csrfRequest = apiRequest<CsrfResponse>('/api/auth/csrf')
+      .then((response) => {
+        setCsrfToken(response.token)
+      })
+      .catch(() => {
+        csrfRequest = null
+      })
   }
   return csrfRequest
 }

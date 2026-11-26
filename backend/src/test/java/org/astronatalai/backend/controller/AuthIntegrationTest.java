@@ -105,16 +105,22 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void csrfEndpointIssuesTheCsrfCookie() throws Exception {
-        mockMvc.perform(get("/api/auth/csrf"))
-                .andExpect(status().isNoContent())
-                .andExpect(cookie().exists("XSRF-TOKEN"));
+    void csrfEndpointReturnsTheSameTokenAsTheCookie() throws Exception {
+        MvcResult result = mockMvc.perform(get("/api/auth/csrf"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").isNotEmpty())
+                .andExpect(cookie().exists("XSRF-TOKEN"))
+                .andReturn();
+
+        String bodyToken = JsonPath.read(result.getResponse().getContentAsString(), "$.token");
+        assertThat(bodyToken).isEqualTo(result.getResponse().getCookie("XSRF-TOKEN").getValue());
     }
 
     @Test
     void csrfEndpointIgnoresAStaleSessionCookie() throws Exception {
         mockMvc.perform(get("/api/auth/csrf").cookie(new Cookie("AUTH_TOKEN", "invalid")))
-                .andExpect(status().isNoContent())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").isNotEmpty())
                 .andExpect(cookie().exists("XSRF-TOKEN"));
     }
 

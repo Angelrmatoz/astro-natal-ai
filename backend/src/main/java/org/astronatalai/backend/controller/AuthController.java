@@ -8,9 +8,11 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.astronatalai.backend.config.AuthCookieProperties;
 import org.astronatalai.backend.dto.AuthResponse;
+import org.astronatalai.backend.dto.CsrfTokenResponse;
 import org.astronatalai.backend.dto.LoginRequest;
 import org.astronatalai.backend.dto.RegisterRequest;
 import org.astronatalai.backend.dto.UserResponse;
+import org.astronatalai.backend.security.CsrfCookieFilter;
 import org.astronatalai.backend.service.AuthService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -36,8 +38,10 @@ public class AuthController {
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
-    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
-        return withSessionCookie(authService.register(request), HttpStatus.CREATED);
+    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request,
+                                                 HttpServletRequest httpRequest) {
+        return withSessionCookie(
+                authService.register(request, httpRequest.getRemoteAddr()), HttpStatus.CREATED);
     }
 
     @PostMapping("/login")
@@ -67,9 +71,12 @@ public class AuthController {
     }
 
     @GetMapping("/csrf")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void csrf() {
-        // El filtro CsrfCookieFilter emite la cookie XSRF-TOKEN en peticiones seguras.
+    public CsrfTokenResponse csrf(HttpServletRequest request) {
+        Object token = request.getAttribute(CsrfCookieFilter.CSRF_ATTRIBUTE);
+        if (token == null) {
+            throw new IllegalStateException("CSRF token no disponible");
+        }
+        return new CsrfTokenResponse(token.toString());
     }
 
     private ResponseEntity<AuthResponse> withSessionCookie(AuthResponse response, HttpStatus status) {

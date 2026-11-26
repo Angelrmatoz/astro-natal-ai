@@ -16,10 +16,13 @@ import tools.jackson.databind.JsonNode;
 public class AstroEngineClient {
 
     private final RestClient restClient;
+    private final String token;
 
     public AstroEngineClient(RestClient.Builder builder,
-                             @Value("${app.astro-engine.url:http://localhost:3001}") String baseUrl) {
+                             @Value("${app.astro-engine.url:http://localhost:3001}") String baseUrl,
+                             @Value("${app.astro-engine.token:}") String token) {
         this.restClient = builder.baseUrl(baseUrl).build();
+        this.token = token;
     }
 
     public JsonNode natalChart(NatalChartCommand command) {
@@ -43,10 +46,11 @@ public class AstroEngineClient {
 
     public boolean health() {
         try {
-            restClient.get()
-                    .uri("/health")
-                    .retrieve()
-                    .toBodilessEntity();
+            var request = restClient.get().uri("/health");
+            if (!token.isBlank()) {
+                request.header("Authorization", "Bearer " + token);
+            }
+            request.retrieve().toBodilessEntity();
             return true;
         } catch (RestClientException exception) {
             return false;
@@ -55,9 +59,13 @@ public class AstroEngineClient {
 
     private JsonNode postForObject(String path, Map<String, Object> payload) {
         try {
-            JsonNode response = restClient.post()
+            var request = restClient.post()
                     .uri(path)
-                    .contentType(MediaType.APPLICATION_JSON)
+                    .contentType(MediaType.APPLICATION_JSON);
+            if (!token.isBlank()) {
+                request.header("Authorization", "Bearer " + token);
+            }
+            JsonNode response = request
                     .body(payload)
                     .retrieve()
                     .body(JsonNode.class);

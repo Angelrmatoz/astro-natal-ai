@@ -47,7 +47,7 @@ Vite solo expone variables con prefijo `VITE_`. No pongas secretos en variables 
 ## Sesión
 
 - El backend entrega el JWT en una cookie `HttpOnly`; el frontend nunca guarda el token.
-- `apiRequest` usa `credentials: 'include'` y añade `X-XSRF-TOKEN` en mutaciones leyendo la cookie `XSRF-TOKEN`.
+- `apiRequest` usa `credentials: 'include'` y añade `X-XSRF-TOKEN` en mutaciones con el token de `/api/auth/csrf` o, si no está en memoria, con la cookie `XSRF-TOKEN`.
 - Al montar, `AuthProvider` pide `/api/auth/csrf` y valida la sesión con `/api/auth/me`.
 - Logout llama a `POST /api/auth/logout`, que revoca la sesión en el servidor.
 - Contraseñas de mínimo 12 caracteres.
@@ -115,7 +115,7 @@ frontend/
 
 F1–F6 completados: rutas y guard de sesión, registro con datos de nacimiento, carta natal con lectura integral, tránsitos, lecturas diaria/semanal/mensual, perfil editable y pruebas unitarias/E2E. Pendiente:
 
-- Despliegue del frontend (F7).
+- Despliegue del frontend (F7). `vercel.json` ya define CSP, `X-Frame-Options`, HSTS, `Referrer-Policy` y `nosniff`.
 - CORS y variables de producción.
 
 El frontend consume la API del backend en `/api`; los contratos están estables desde F1.

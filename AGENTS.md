@@ -131,7 +131,7 @@ No poner lógica de negocio en controllers ni acceso a datos en services.
 - Las lecturas de IA tienen cuota diaria (`ReadingQuotaService`); la generación no retiene una conexión de base de datos.
 - El prompt de lectura exige honestidad y empatía: debe nombrar oportunidades y también dificultades, riesgos o áreas de cuidado, sin crueldad, alarmismo ni optimismo vacío.
 - La generación de una lectura es idempotente por carta y periodo. El frontend no aborta el POST al desmontar: guarda un marcador en `sessionStorage`, reutiliza el job en memoria y consulta `/api/readings/current` hasta recuperar el resultado. El `ReadingGenerationGate` evita duplicar la llamada a la IA.
-- En producción, `app.auth.secure=true` y `app.auth.same-site=None`; el frontend y el backend están en dominios distintos. El backend usa `server.forward-headers-strategy=framework` detrás del proxy.
+- En producción, `app.auth.secure=true` y `app.auth.same-site=Lax`; el frontend y el backend están en dominios distintos pero comparten sitio. El backend usa `server.forward-headers-strategy=framework` detrás del proxy.
 - Para Safari/iOS, frontend y API deben compartir el mismo dominio registrable mediante subdominios; si no, la cookie de sesión es third-party y Safari la bloquea.
 - Nginx debe sobrescribir `X-Forwarded-For` con `$remote_addr`; no usar `$proxy_add_x_forwarded_for`, porque el cliente puede falsificar la IP y evadir los límites por IP.
 - El perfil `prod` usa `CORS_ALLOWED_ORIGINS` con el origen exacto del frontend. No usar comodines con `allowCredentials=true`.

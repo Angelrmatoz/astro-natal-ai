@@ -3,7 +3,10 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 
 type Header = { key: string; value: string }
-type VercelConfig = { headers: { source: string; headers: Header[] }[] }
+type VercelConfig = {
+  rewrites: { source: string; destination: string }[]
+  headers: { source: string; headers: Header[] }[]
+}
 
 test('configures the production security headers', () => {
   const config = JSON.parse(
@@ -17,4 +20,12 @@ test('configures the production security headers', () => {
   expect(headers.get('X-Frame-Options')).toBe('DENY')
   expect(headers.get('X-Content-Type-Options')).toBe('nosniff')
   expect(headers.get('Strict-Transport-Security')).toContain('max-age=')
+})
+
+test('rewrites client-side routes to index.html', () => {
+  const config = JSON.parse(
+    readFileSync(join(process.cwd(), 'vercel.json'), 'utf8'),
+  ) as VercelConfig
+
+  expect(config.rewrites).toEqual([{ source: '/(.*)', destination: '/index.html' }])
 })

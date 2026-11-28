@@ -31,6 +31,9 @@
 
   --sans: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --display: 'Instrument Serif', 'Iowan Old Style', Palatino, Georgia, serif;
+  --motion-fast: 140ms;
+  --motion-base: 220ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
   color-scheme: dark light;
   font: 1rem/1.6 var(--sans);
@@ -358,13 +361,29 @@ a {
   text-decoration: none;
   cursor: pointer;
   transition:
-    background-color 140ms ease-out,
-    border-color 140ms ease-out;
+    background-color var(--motion-fast) ease-out,
+    border-color var(--motion-fast) ease-out,
+    color var(--motion-fast) ease-out,
+    translate var(--motion-fast) var(--ease-out),
+    box-shadow var(--motion-fast) ease-out;
 }
 
 .button:hover {
   background: color-mix(in oklab, var(--brass) 88%, var(--text));
   border-color: color-mix(in oklab, var(--brass) 88%, var(--text));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .button:not(:disabled):hover {
+    translate: 0 -1px;
+    box-shadow: 0 8px 20px -14px rgb(0 0 0 / 0.7);
+  }
+
+  .button:not(:disabled):active {
+    translate: 0 0;
+    box-shadow: none;
+    transition-duration: 80ms;
+  }
 }
 
 .button:disabled {
@@ -386,6 +405,9 @@ a {
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 0.25em;
+  transition:
+    color var(--motion-fast) ease-out,
+    text-decoration-color var(--motion-fast) ease-out;
 }
 
 .text-button:hover {
@@ -394,6 +416,7 @@ a {
 
 .text-link {
   font-size: 0.95rem;
+  transition: color var(--motion-fast) ease-out;
 }
 
 /* App */
@@ -427,9 +450,23 @@ a {
   cursor: pointer;
 }
 
+.topbar__menu-button {
+  transition:
+    border-color var(--motion-fast) ease-out,
+    color var(--motion-fast) ease-out,
+    background-color var(--motion-fast) ease-out,
+    translate var(--motion-fast) var(--ease-out);
+}
+
 .topbar__menu-button:hover {
   border-color: var(--brass);
   color: var(--brass);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .topbar__menu-button:active {
+    translate: 0 1px;
+  }
 }
 
 .topbar__menu-icon {
@@ -499,6 +536,9 @@ a {
   color: var(--muted);
   text-decoration: none;
   padding-block: 0.25rem;
+  transition:
+    color var(--motion-fast) ease-out,
+    text-decoration-color var(--motion-fast) ease-out;
 }
 
 .topnav__link:hover {
@@ -516,6 +556,7 @@ a {
 .topbar__profile {
   color: var(--text);
   text-decoration: none;
+  transition: color var(--motion-fast) ease-out;
 }
 
 .topbar__profile:hover {
@@ -718,6 +759,14 @@ a {
   font-weight: 500;
 }
 
+.table tbody tr {
+  transition: background-color var(--motion-fast) ease-out;
+}
+
+.table tbody tr:hover {
+  background: color-mix(in oklab, var(--surface) 62%, transparent);
+}
+
 .table tbody tr:last-child th,
 .table tbody tr:last-child td {
   border-bottom: 0;
@@ -736,6 +785,11 @@ a {
   gap: 1rem;
   padding: 0.7rem 0;
   border-bottom: 1px solid var(--line);
+  transition: background-color var(--motion-fast) ease-out;
+}
+
+.aspects li:hover {
+  background: color-mix(in oklab, var(--surface) 62%, transparent);
 }
 
 .aspects__type {
@@ -782,6 +836,14 @@ a {
   background: transparent;
   border: 0;
   cursor: pointer;
+  transition:
+    color var(--motion-fast) ease-out,
+    background-color var(--motion-fast) ease-out;
+}
+
+.segmented__option:hover {
+  color: var(--text);
+  background: color-mix(in oklab, var(--surface) 70%, transparent);
 }
 
 .segmented__option + .segmented__option {
@@ -854,6 +916,11 @@ a {
     animation: none;
     stroke-dashoffset: 0;
   }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
 }
 
 @media (max-width: 60rem) {
@@ -906,5 +973,94 @@ a {
   .section-heading {
     flex-wrap: wrap;
     gap: 0.25rem;
+  }
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes page-exit {
+  to {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+
+@keyframes soft-enter {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes menu-enter {
+  from {
+    opacity: 0;
+    translate: 0 -6px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .topbar {
+    view-transition-name: site-header;
+  }
+
+  .page,
+  .auth {
+    view-transition-name: page-content;
+  }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root),
+  ::view-transition-old(site-header),
+  ::view-transition-new(site-header) {
+    animation: none;
+  }
+
+  ::view-transition-old(page-content) {
+    animation: page-exit 160ms ease-in both;
+  }
+
+  ::view-transition-new(page-content) {
+    animation: page-enter 320ms var(--ease-out) both;
+  }
+
+  .topbar__mobile[data-open='true'] {
+    animation: menu-enter 200ms var(--ease-out) both;
+  }
+
+  .topnav--mobile .topnav__link {
+    animation: soft-enter 220ms var(--ease-out) both;
+  }
+
+  .topnav--mobile .topnav__link:nth-child(2) {
+    animation-delay: 30ms;
+  }
+
+  .topnav--mobile .topnav__link:nth-child(3) {
+    animation-delay: 60ms;
+  }
+
+  .reading,
+  .alert,
+  .notice,
+  .suggestions {
+    animation: soft-enter 220ms var(--ease-out) both;
   }
 }

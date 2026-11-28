@@ -48,7 +48,7 @@ function TransitDetail({ chart }: { chart: ChartResponse }) {
           Los planetas de hoy y los aspectos que forman con tu carta natal de {chart.ciudad}.
         </p>
         <p>
-          <Link className="text-link" to="/chart">
+          <Link className="text-link" to="/chart" viewTransition>
             Volver a mi carta
           </Link>
         </p>

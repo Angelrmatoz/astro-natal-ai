@@ -67,7 +67,7 @@ export function OnboardingPage() {
     setPending(true)
     try {
       await saveChart(chartRequestFromFormData(new FormData(event.currentTarget)))
-      navigate('/chart', { replace: true })
+      navigate('/chart', { replace: true, viewTransition: true })
     } catch (cause) {
       setError(chartErrorMessage(cause))
     } finally {
@@ -80,7 +80,7 @@ export function OnboardingPage() {
     setCalculating(true)
     try {
       await calculateChart()
-      navigate('/chart', { replace: true })
+      navigate('/chart', { replace: true, viewTransition: true })
     } catch (cause) {
       setError(chartErrorMessage(cause))
     } finally {

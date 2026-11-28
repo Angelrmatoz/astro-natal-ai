@@ -29,6 +29,23 @@ sudo usermod -aG docker ubuntu
 
 Cerrar y volver a abrir la sesión SSH después de agregar el grupo `docker`.
 
+## Swap en instancias de 1 GB
+
+El backend JVM y Docker necesitan margen. Sin swap, un `docker compose pull` puede agotar la memoria y dejar el daemon de Docker sin responder.
+
+```bash
+sudo fallocate -l 2G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+echo 'vm.swappiness=10' | sudo tee /etc/sysctl.d/99-swap.conf
+sudo sysctl --system
+free -h
+```
+
+El workflow de deploy usa `timeout` para el pull, `up --wait --wait-timeout` para los healthchecks y un límite total de 15 minutos.
+
 ```bash
 mkdir -p /opt/astro-natal-ai
 cd /opt/astro-natal-ai

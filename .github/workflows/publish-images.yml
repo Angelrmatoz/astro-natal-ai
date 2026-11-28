@@ -67,21 +67,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Deploy to Oracle
+        timeout-minutes: 15
         env:
           SSH_KEY: ${{ secrets.ORACLE_SSH_KEY }}
           ORACLE_HOST: ${{ secrets.ORACLE_HOST }}
           ORACLE_USER: ${{ secrets.ORACLE_USER }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/oracle
           chmod 600 ~/.ssh/oracle
+          printf '%s' "$GHCR_TOKEN" | ssh -i ~/.ssh/oracle -o StrictHostKeyChecking=accept-new \
+            -o ConnectTimeout=10 -o ServerAliveInterval=10 -o ServerAliveCountMax=3 \
+            "$ORACLE_USER@$ORACLE_HOST" \
+            "sudo docker login ghcr.io -u '$GHCR_USER' --password-stdin"
           ssh -i ~/.ssh/oracle -o StrictHostKeyChecking=accept-new \
+            -o ConnectTimeout=10 -o ServerAliveInterval=10 -o ServerAliveCountMax=3 \
             "$ORACLE_USER@$ORACLE_HOST" \
             'cd /opt/astro-natal-ai && \
-             sudo docker compose pull backend engine && \
-             sudo docker compose up -d backend engine && \
-             for attempt in $(seq 1 60); do \
-               if curl -fsS http://127.0.0.1:8080/actuator/health; then exit 0; fi; \
-               sleep 3; \
-             done; \
-             echo "backend no respondio a tiempo"; exit 1'
+             sudo timeout -k 30 600 docker compose pull --quiet backend engine && \
+             sudo timeout -k 15 300 docker compose up -d --wait --wait-timeout 180 backend engine'

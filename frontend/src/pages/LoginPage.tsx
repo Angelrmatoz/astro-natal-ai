@@ -28,7 +28,7 @@ export function LoginPage() {
     setPending(true)
     try {
       await login(String(form.get('email') ?? ''), String(form.get('password') ?? ''))
-      navigate(from, { replace: true })
+      navigate(from, { replace: true, viewTransition: true })
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se pudo iniciar sesión')
     } finally {
@@ -42,7 +42,10 @@ export function LoginPage() {
       lede="Tu carta natal y tus lecturas te esperan."
       footer={
         <p>
-          ¿Aún no tienes cuenta? <Link to="/register">Crea una</Link>
+          ¿Aún no tienes cuenta?{' '}
+          <Link to="/register" viewTransition>
+            Crea una
+          </Link>
         </p>
       }
     >

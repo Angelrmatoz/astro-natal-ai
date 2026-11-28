@@ -44,10 +44,11 @@ export function RegisterPage() {
       setCreated(true)
       try {
         await calculateChart()
-        navigate('/chart', { replace: true })
+        navigate('/chart', { replace: true, viewTransition: true })
       } catch (cause) {
         navigate('/onboarding', {
           replace: true,
+          viewTransition: true,
           state: { draft: chartRequest, error: chartErrorMessage(cause) },
         })
       }
@@ -64,7 +65,10 @@ export function RegisterPage() {
       lede="Creamos tu cuenta con tus datos de nacimiento y calculamos tu carta natal al terminar."
       footer={
         <p>
-          ¿Ya tienes cuenta? <Link to="/login">Inicia sesión</Link>
+          ¿Ya tienes cuenta?{' '}
+          <Link to="/login" viewTransition>
+            Inicia sesión
+          </Link>
         </p>
       }
     >

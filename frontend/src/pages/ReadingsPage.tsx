@@ -92,7 +92,7 @@ function ReadingsDetail({ chart }: { chart: ChartResponse }) {
           vuelve a generar.
         </p>
         <p>
-          <Link className="text-link" to="/chart">
+          <Link className="text-link" to="/chart" viewTransition>
             Volver a mi carta
           </Link>
         </p>

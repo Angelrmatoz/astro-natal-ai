@@ -7,7 +7,7 @@ Despliegue del backend y del motor en una instancia AMD64 con Ubuntu.
 - Docker Engine y Compose plugin.
 - Nginx y Certbot.
 - Puertos TCP 80 y 443 abiertos en la Security List/VCN de Oracle.
-- Un dominio que resuelva a la IP pública, o `129-153-233-28.sslip.io` para una prueba temporal.
+- Un dominio que resuelva a la IP pública. Para una prueba temporal se puede usar un dominio comodín de DNS dinámico, pero no debe quedar como dominio definitivo.
 - Acceso de lectura a GHCR mediante un PAT con `read:packages` (el paquete es privado).
 
 ## Imágenes

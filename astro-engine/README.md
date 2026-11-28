@@ -20,6 +20,14 @@ pnpm test
 pnpm start
 ```
 
+## Docker
+
+```powershell
+docker build -t astro-natal-ai-engine ./astro-engine
+```
+
+En producción se publica como imagen privada en GHCR y se ejecuta junto al backend. El puerto `3001` debe quedar en la red interna, no expuesto a Internet. Si backend y motor están en contenedores distintos, el backend usa `ASTRO_ENGINE_URL=http://<servicio>:3001` y ambos comparten `ASTRO_ENGINE_TOKEN`.
+
 ## Contrato
 
 ### `GET /health`

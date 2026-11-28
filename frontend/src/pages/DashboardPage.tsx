@@ -33,7 +33,7 @@ export function DashboardPage() {
     setCalculating(true)
     try {
       await calculateChart()
-      navigate('/chart', { replace: true })
+      navigate('/chart', { replace: true, viewTransition: true })
     } catch (cause) {
       setCalcError(cause instanceof Error ? cause.message : 'No se pudo calcular tu carta')
     } finally {
@@ -68,7 +68,7 @@ export function DashboardPage() {
 
       <div>
         {chart ? (
-          <Link className="button" to="/chart">
+          <Link className="button" to="/chart" viewTransition>
             Ver mi carta natal
           </Link>
         ) : draft ? (
@@ -76,7 +76,7 @@ export function DashboardPage() {
             {calculating ? 'Calculando…' : 'Calcular mi carta'}
           </button>
         ) : (
-          <Link className="button" to="/onboarding">
+          <Link className="button" to="/onboarding" viewTransition>
             Completar mis datos de nacimiento
           </Link>
         )}

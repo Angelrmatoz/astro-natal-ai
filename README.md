@@ -8,17 +8,18 @@ El proyecto se construye primero el backend, con contratos estables y tests, y d
 
 - Backend: autenticación JWT, carta natal, tránsitos, lecturas IA (diaria, semanal, mensual e integral de carta) y persistencia en PostgreSQL.
 - `astro-engine`: sidecar de cálculo astrológico con `astronomy-engine`; posiciones verificadas contra JPL Horizons con error menor a `0.01°`.
-- Frontend: fundaciones SPA, registro con datos de nacimiento, perfil editable, carta natal, tránsitos y lecturas.
-- Seguridad: remediación cerrada de 7 hallazgos y 2 leads; ver `SECURITY-REMEDIATION.md`.
-- Pendiente: despliegue (F7).
+- Frontend: SPA con registro, onboarding, carta natal, tránsitos, lecturas, perfil, navegación móvil y transiciones entre rutas.
+- Despliegue: backend y motor containerizados, imágenes privadas en GHCR; backend en Oracle Cloud y PostgreSQL de producción en Supabase.
+- Pendiente: despliegue del frontend en Vercel.
 
 ## Stack
 
 - Backend: Java 25, Spring Boot 4.1, Spring Security, JWT HS256, JPA, Flyway, PostgreSQL 18.
 - Motor: Node.js 24 con `astronomy-engine` (MIT).
 - Frontend: Vite 8, React 19, TypeScript 7, React Router, pnpm.
-- Infraestructura: Docker Compose para PostgreSQL, Testcontainers para integración.
-- Secretos: Infisical.
+- Infraestructura: Docker Compose, GHCR, Nginx/TLS y Testcontainers.
+- Base de producción: Supabase PostgreSQL.
+- Secretos: Infisical y variables de entorno.
 - IA: Gemma 4 con fallbacks a Gemini Flash Lite vía Google GenAI SDK.
 
 ## Estructura
@@ -28,7 +29,8 @@ astro-natal-ai/
 ├── backend/          Spring Boot + PostgreSQL + tests
 ├── astro-engine/     sidecar Node de cálculo astrológico
 ├── frontend/         SPA Vite + React
-├── .github/          CI de GitHub Actions
+├── deploy/           Configuración de despliegue en Oracle
+├── .github/          CI y publicación de imágenes
 ├── .run/             Run configuration compartida de IntelliJ
 └── README.md
 ```
@@ -85,8 +87,8 @@ Los `.env` reales están ignorados por git.
 
 ```powershell
 infisical login
-cd C:\Dev\astro-natal-ai
-infisical init          # una vez por laptop; seleccionar astro-natal-ai
+cd <ruta-del-repositorio>
+infisical init          # una vez por equipo; seleccionar astro-natal-ai
 infisical run --env=dev -- .\mvnw.cmd spring-boot:run
 ```
 
@@ -150,6 +152,18 @@ El backend usa JUnit 5, Mockito y Testcontainers. El motor valida sus posiciones
 
 Estado actual: backend **116 tests**, motor **15 tests**, frontend **14 tests** y **22 E2E**.
 
+## Despliegue
+
+- `backend/Dockerfile` usa Maven/JDK solo en build y un JRE Alpine en runtime.
+- `astro-engine/Dockerfile` construye el sidecar Node.
+- `.github/workflows/publish-images.yml` publica ambas imágenes privadas en GHCR al mergear a `main`.
+- El job de deploy actualiza los contenedores en Oracle y espera `/actuator/health`.
+- El backend usa el perfil `prod` y lee `PROD_DB_URL`, `PROD_DB_USERNAME` y `PROD_DB_PASSWORD`.
+- Nginx termina TLS y publica solo `/api/` y `/actuator/health`.
+- La configuración de referencia está en `deploy/oracle/README.md`.
+
+Las credenciales, dominios, IPs y claves se configuran fuera del repositorio.
+
 ## API
 
 | Método | Ruta | Descripción |
@@ -162,16 +176,21 @@ Estado actual: backend **116 tests**, motor **15 tests**, frontend **14 tests** 
 | `PATCH` | `/api/users/me` | Nombre y zona horaria del perfil |
 | `GET` | `/api/geocoding/search?q=` | Sugerencias de ciudades con coordenadas |
 | `POST` | `/api/charts` | Crear/actualizar carta natal |
-| `GET` | `/api/charts/me` | Carta del usuario |
+| `GET` | `/api/charts/me` | Carta calculada del usuario |
+| `GET` | `/api/charts/draft` | Borrador guardado sin calcular |
+| `POST` | `/api/charts/calculate` | Calcula y guarda la carta |
 | `GET` | `/api/transits/current` | Tránsitos actuales |
 | `POST` | `/api/readings` | Lectura IA: `day`, `week`, `month` o `natal` |
+| `GET` | `/api/readings/current` | Lectura vigente del periodo |
 | `GET` | `/actuator/health` | Healthcheck |
 
 ## CI y ramas
 
 - `dev` es la rama de trabajo.
 - `main` está protegida: requiere PR y los checks `backend-tests`, `engine-tests` y `frontend-tests`.
-- El workflow corre en pull requests hacia `main`; no se ejecuta al hacer merge.
+- `backend-ci.yml` corre en pull requests hacia `main`.
+- `publish-images.yml` corre al mergear a `main`: publica GHCR privado y despliega en Oracle.
+- También se puede ejecutar manualmente con `workflow_dispatch`.
 - Reviews requeridos: `0`.
 - No se permiten force-push ni borrado de `main`.
 
@@ -185,5 +204,6 @@ Estado actual: backend **116 tests**, motor **15 tests**, frontend **14 tests** 
 - Mutaciones con cookie exigen CSRF de doble envío (`XSRF-TOKEN` + `X-XSRF-TOKEN`). El SPA obtiene el token del cuerpo de `/api/auth/csrf` para funcionar entre dominios.
 - `POST /api/auth/logout` revoca la sesión en base de datos; un token revocado devuelve 401.
 - Login limitado a 5 intentos por correo e IP cada 15 minutos; registro limitado por IP y lecturas de IA con cuota diaria.
-- En producción, `AUTH_COOKIE_SECURE=true` y `AUTH_COOKIE_SAME_SITE=None`; el HTTPS lo aporta la plataforma.
+- En producción, el perfil `prod` fuerza cookies `Secure` y `SameSite=None`; el HTTPS lo aporta Nginx.
 - El `astro-engine` calcula la carta y los tránsitos; el backend no inventa posiciones.
+- No se guardan IPs, dominios, credenciales ni identificadores de infraestructura en la documentación.

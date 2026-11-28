@@ -1,4 +1,8 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import {
+  createBrowserRouter,
+  Navigate,
+  RouterProvider,
+} from 'react-router-dom'
 import { RequireAuth } from './auth/RequireAuth'
 import { AppLayout } from './components/AppLayout'
 import { ChartPage } from './pages/ChartPage'
@@ -10,26 +14,27 @@ import { ReadingsPage } from './pages/ReadingsPage'
 import { RegisterPage } from './pages/RegisterPage'
 import { TransitPage } from './pages/TransitPage'
 
+const router = createBrowserRouter([
+  { path: '/login', element: <LoginPage /> },
+  { path: '/register', element: <RegisterPage /> },
+  {
+    element: (
+      <RequireAuth>
+        <AppLayout />
+      </RequireAuth>
+    ),
+    children: [
+      { path: '/dashboard', element: <DashboardPage /> },
+      { path: '/onboarding', element: <OnboardingPage /> },
+      { path: '/chart', element: <ChartPage /> },
+      { path: '/transits', element: <TransitPage /> },
+      { path: '/readings', element: <ReadingsPage /> },
+      { path: '/profile', element: <ProfilePage /> },
+    ],
+  },
+  { path: '*', element: <Navigate to="/dashboard" replace /> },
+])
+
 export function App() {
-  return (
-    <Routes>
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/register" element={<RegisterPage />} />
-      <Route
-        element={
-          <RequireAuth>
-            <AppLayout />
-          </RequireAuth>
-        }
-      >
-        <Route path="/dashboard" element={<DashboardPage />} />
-        <Route path="/onboarding" element={<OnboardingPage />} />
-        <Route path="/chart" element={<ChartPage />} />
-        <Route path="/transits" element={<TransitPage />} />
-        <Route path="/readings" element={<ReadingsPage />} />
-        <Route path="/profile" element={<ProfilePage />} />
-      </Route>
-      <Route path="*" element={<Navigate to="/dashboard" replace />} />
-    </Routes>
-  )
+  return <RouterProvider router={router} />
 }

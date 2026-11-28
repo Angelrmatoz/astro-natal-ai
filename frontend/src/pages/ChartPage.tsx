@@ -76,7 +76,7 @@ function ChartDetail({ chart }: { chart: ChartResponse }) {
           {formatDate(chart.fechaNac)} · {formatTime(chart.horaNac)} · {chart.ciudad}
         </p>
         <p>
-          <Link className="text-link" to="/profile">
+          <Link className="text-link" to="/profile" viewTransition>
             Editar datos de nacimiento
           </Link>
         </p>

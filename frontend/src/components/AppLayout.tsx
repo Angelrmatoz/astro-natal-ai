@@ -52,7 +52,7 @@ export function AppLayout() {
   return (
     <div className="app">
       <header className="topbar">
-        <Link className="wordmark" to="/dashboard">
+        <Link className="wordmark" to="/dashboard" viewTransition>
           Astro Natal AI
         </Link>
 
@@ -84,6 +84,7 @@ export function AppLayout() {
             <NavLink
               key={section.to}
               to={section.to}
+              viewTransition
               className={({ isActive }) =>
                 isActive ? 'topnav__link topnav__link--active' : 'topnav__link'
               }
@@ -94,7 +95,7 @@ export function AppLayout() {
         </nav>
 
         <div className="topbar__session topbar__desktop">
-          <Link className="topbar__profile" to="/profile">
+          <Link className="topbar__profile" to="/profile" viewTransition>
             {session?.user.nombre}
           </Link>
           <button type="button" className="text-button" onClick={logout}>
@@ -113,6 +114,7 @@ export function AppLayout() {
               <NavLink
                 key={section.to}
                 to={section.to}
+                viewTransition
                 className={({ isActive }) =>
                   isActive ? 'topnav__link topnav__link--active' : 'topnav__link'
                 }
@@ -127,6 +129,7 @@ export function AppLayout() {
             <Link
               className="topbar__profile"
               to="/profile"
+              viewTransition
               onClick={() => setMenuOpen(false)}
             >
               {session?.user.nombre}

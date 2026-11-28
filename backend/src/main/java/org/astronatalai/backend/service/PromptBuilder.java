@@ -7,6 +7,16 @@ import tools.jackson.databind.JsonNode;
 @Component
 public class PromptBuilder {
 
+    private static final String HONESTY = """
+            Honestidad y empatía:
+            - Di la verdad: no presentes todo como positivo y no ocultes tensiones.
+            - Nombra oportunidades y también dificultades, riesgos o áreas de cuidado.
+            - Si hay fricción, explica qué puede pasar y cómo cuidarte, con empatía.
+            - No seas cruel, alarmista ni fatalista; no conviertas una dificultad en sentencia.
+            - No inventes hechos, diagnósticos, resultados ni fechas exactas.
+            - Evita las frases vacías de optimismo y evita la crueldad.
+            """;
+
     public String build(BirthChart chart,
                         JsonNode transits,
                         ReadingType type,
@@ -46,6 +56,8 @@ public class PromptBuilder {
                    con su orbe y lo que muestran juntos.
                 4. Síntesis: tres o cuatro ideas que integren la carta.
 
+                %s
+
                 Usa terminología astrológica precisa y en español. Explica cada término técnico
                 la primera vez que aparece. No fatalismos, ni diagnósticos, ni predicciones absolutas.
                 Extensión: 600-900 palabras.
@@ -60,7 +72,8 @@ public class PromptBuilder {
                 chart.getCiudad(),
                 chart.getTimezone(),
                 chart.getDatosCarta(),
-                casas);
+                casas,
+                HONESTY);
     }
 
     private String buildForecast(BirthChart chart,
@@ -97,7 +110,10 @@ public class PromptBuilder {
 
                 Genera una lectura de tipo %s para el rango %s a %s.
                 Extensión: %s.
-                Tono cálido, claro y responsable; evita fatalismos y predicciones absolutas.
+                Tono cálido, claro, honesto y responsable; evita fatalismos y predicciones absolutas.
+
+                %s
+
                 Relaciona los tránsitos con los planetas y casas de la carta.
                 Incluye un aviso breve: esta interpretación es astrológica y no sustituye
                 consejo médico, financiero ni legal.
@@ -113,6 +129,7 @@ public class PromptBuilder {
                 type.value(),
                 range.start(),
                 range.end(),
-                length);
+                length,
+                HONESTY);
     }
 }

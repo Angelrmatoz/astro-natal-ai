@@ -11,6 +11,7 @@ El proyecto se construye primero el backend, con contratos estables y tests, y d
 - Frontend: SPA con registro, onboarding, carta natal, tránsitos, lecturas, perfil, navegación móvil y transiciones entre rutas.
 - Despliegue: backend y motor containerizados, imágenes privadas en GHCR; backend en Oracle Cloud y PostgreSQL de producción en Supabase.
 - Frontend desplegado en Vercel con auto-deploy desde `main`; el backend acepta su origen por CORS.
+- Las lecturas IA son honestas y empáticas: nombran oportunidades y también dificultades o áreas de cuidado, sin fatalismo ni optimismo vacío.
 
 ## Stack
 
@@ -210,6 +211,6 @@ Las credenciales, dominios, IPs y claves se configuran fuera del repositorio.
 - `POST /api/auth/logout` revoca la sesión en base de datos; un token revocado devuelve 401.
 - Login limitado a 5 intentos por correo e IP cada 15 minutos; registro limitado por IP y lecturas de IA con cuota diaria.
 - En producción, el perfil `prod` fuerza cookies `Secure` y `SameSite=None`; el HTTPS lo aporta Nginx.
-- Con frontend y API en dominios distintos, Safari/iOS puede bloquear la cookie de sesión como third-party. Un dominio propio compartido elimina esa limitación.
+- Con frontend y API en dominios distintos, Safari/iOS puede bloquear la cookie de sesión como third-party. Producción usa subdominios del mismo dominio registrable para que la cookie sea first-party.
 - El `astro-engine` calcula la carta y los tránsitos; el backend no inventa posiciones.
 - No se guardan IPs, dominios, credenciales ni identificadores de infraestructura en la documentación.

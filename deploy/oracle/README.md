@@ -8,6 +8,7 @@ Despliegue del backend y del motor en una instancia AMD64 con Ubuntu.
 - Nginx y Certbot.
 - Puertos TCP 80 y 443 abiertos en la Security List/VCN de Oracle.
 - Un dominio que resuelva a la IP pública. Para una prueba temporal se puede usar un dominio comodín de DNS dinámico, pero no debe quedar como dominio definitivo.
+- Para Safari/iOS, el frontend y la API deben usar subdominios del mismo dominio registrable; así la cookie de sesión es first-party.
 - Acceso de lectura a GHCR. El workflow hace el login en la instancia con el `GITHUB_TOKEN`; para una prueba manual se necesita un PAT con `read:packages`.
 
 ## Firewall del sistema

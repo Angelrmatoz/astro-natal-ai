@@ -160,7 +160,7 @@ Los errores usan `application/problem+json` (`ProblemDetail`).
 - Cada token tiene fila en `auth_sessions`; `POST /api/auth/logout` la revoca y el filtro rechaza tokens revocados.
 - CSRF de doble envío: cookie `XSRF-TOKEN` + header `X-XSRF-TOKEN` en métodos que mutan cuando la autenticación viaja por cookie. `GET /api/auth/csrf` devuelve el mismo token en el cuerpo para el SPA cuando el frontend y la API están en hosts distintos.
 - Login limitado a 5 intentos por correo e IP cada 15 minutos; registro limitado por IP (`AUTH_REGISTRATION_LIMIT`, 20/hora por defecto); lecturas de IA con cuota diaria (`AI_DAILY_LIMIT`, 10 por defecto).
-- `AUTH_COOKIE_SECURE` y `AUTH_COOKIE_SAME_SITE`: en producción `true` y `None` (frontend y backend en dominios distintos, siempre sobre HTTPS).
+- `AUTH_COOKIE_SECURE` y `AUTH_COOKIE_SAME_SITE`: en producción `true` y `Lax` porque frontend y API son subdominios del mismo sitio. Usar `None` solo si se vuelve a un frontend cross-site.
 
 ## Smoke manual
 

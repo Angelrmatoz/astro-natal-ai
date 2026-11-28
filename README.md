@@ -210,7 +210,7 @@ Las credenciales, dominios, IPs y claves se configuran fuera del repositorio.
 - Mutaciones con cookie exigen CSRF de doble envío (`XSRF-TOKEN` + `X-XSRF-TOKEN`). El SPA obtiene el token del cuerpo de `/api/auth/csrf` para funcionar entre dominios.
 - `POST /api/auth/logout` revoca la sesión en base de datos; un token revocado devuelve 401.
 - Login limitado a 5 intentos por correo e IP cada 15 minutos; registro limitado por IP y lecturas de IA con cuota diaria.
-- En producción, el perfil `prod` fuerza cookies `Secure` y `SameSite=None`; el HTTPS lo aporta Nginx.
+- En producción, el perfil `prod` fuerza cookies `Secure` y `SameSite=Lax`; el HTTPS lo aporta Nginx. Frontend y API comparten sitio mediante subdominios.
 - Con frontend y API en dominios distintos, Safari/iOS puede bloquear la cookie de sesión como third-party. Producción usa subdominios del mismo dominio registrable para que la cookie sea first-party.
 - El `astro-engine` calcula la carta y los tránsitos; el backend no inventa posiciones.
 - No se guardan IPs, dominios, credenciales ni identificadores de infraestructura en la documentación.

@@ -56,7 +56,7 @@ sudo sysctl --system
 free -h
 ```
 
-El workflow de deploy usa `timeout` para el pull, `up --wait --wait-timeout 300` para los healthchecks y un límite total de 15 minutos. El backend tiene `start_period: 180s` y `retries: 5` para tolerar un arranque lento o un reinicio transitorio de Supabase.
+El workflow de deploy usa `timeout` para el pull y `up -d`, y luego espera `/actuator/health` hasta 300 s. Así tolera un reinicio transitorio de Supabase o un arranque lento. El backend tiene `start_period: 180s` y `retries: 5` para que Docker no lo marque unhealthy durante el arranque.
 
 ```bash
 mkdir -p /opt/astro-natal-ai
@@ -72,7 +72,11 @@ El workflow de deploy hace el login a GHCR y ejecuta el pull. Para probar manual
 ```bash
 docker login ghcr.io -u <usuario>
 docker compose pull
-docker compose up -d --wait --wait-timeout 300
+docker compose up -d
+for attempt in $(seq 1 60); do
+  curl -fsS http://127.0.0.1:8080/actuator/health && break
+  sleep 5
+done
 ```
 
 ## Nginx y TLS

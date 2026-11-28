@@ -150,17 +150,19 @@ pnpm test:e2e
 
 El backend usa JUnit 5, Mockito y Testcontainers. El motor valida sus posiciones contra fixtures de JPL Horizons con tolerancia de `0.01°`. El frontend usa Jest y React Testing Library para componentes, y Playwright con Chromium y WebKit para flujos.
 
-Estado actual: backend **116 tests**, motor **15 tests**, frontend **14 tests** y **24 E2E** (23 pasan y 1 se omite fuera de Chromium).
+Estado actual: backend **116 tests**, motor **15 tests**, frontend **16 tests** y **26 E2E** (25 pasan y 1 se omite fuera de Chromium).
 
 ## Despliegue
 
 - `backend/Dockerfile` usa Maven/JDK solo en build y un JRE Alpine en runtime.
 - `astro-engine/Dockerfile` construye el sidecar Node.
 - `.github/workflows/publish-images.yml` publica ambas imágenes privadas en GHCR al mergear a `main`.
-- El job de deploy actualiza los contenedores en Oracle y espera `/actuator/health`.
+- El job de deploy autentica GHCR con el `GITHUB_TOKEN` del workflow, actualiza los contenedores en Oracle y espera `/actuator/health` con `up --wait`.
 - El backend usa el perfil `prod` y lee `PROD_DB_URL`, `PROD_DB_USERNAME` y `PROD_DB_PASSWORD`.
 - Nginx termina TLS y publica solo `/api/` y `/actuator/health`; sobrescribe `X-Forwarded-For` con la IP real del cliente.
+- La instancia de 1 GB usa swap para amortiguar pulls y arranques de la JVM; el workflow limita el pull y el arranque para no quedar colgado.
 - El frontend se publica en Vercel desde la carpeta `frontend` del repositorio. Vercel construye y despliega en cada push a `main`; `VITE_API_URL` se define en el proyecto y `CORS_ALLOWED_ORIGINS` en el backend debe coincidir con el origen de producción.
+- La generación de lecturas IA continúa en segundo plano si el usuario cambia de ruta o de pestaña; al volver, el SPA consulta `/api/readings/current` hasta recuperar el resultado guardado.
 - `frontend/vercel.json` reescribe las rutas del SPA a `index.html` y define las cabeceras de seguridad.
 - La configuración de referencia está en `deploy/oracle/README.md`.
 

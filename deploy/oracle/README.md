@@ -8,7 +8,18 @@ Despliegue del backend y del motor en una instancia AMD64 con Ubuntu.
 - Nginx y Certbot.
 - Puertos TCP 80 y 443 abiertos en la Security List/VCN de Oracle.
 - Un dominio que resuelva a la IP pública. Para una prueba temporal se puede usar un dominio comodín de DNS dinámico, pero no debe quedar como dominio definitivo.
-- Acceso de lectura a GHCR mediante un PAT con `read:packages` (el paquete es privado).
+- Acceso de lectura a GHCR. El workflow hace el login en la instancia con el `GITHUB_TOKEN`; para una prueba manual se necesita un PAT con `read:packages`.
+
+## Firewall del sistema
+
+La Security List del VCN debe permitir TCP 22, 80 y 443. Ubuntu también trae un firewall local que solo abre 22; agregar 80 y 443 antes de Nginx:
+
+```bash
+sudo iptables -I INPUT 5 -p tcp --dport 80 -m state --state NEW -j ACCEPT
+sudo iptables -I INPUT 6 -p tcp --dport 443 -m state --state NEW -j ACCEPT
+sudo netfilter-persistent save
+sudo iptables -L INPUT -n --line-numbers
+```
 
 ## Imágenes
 
@@ -55,10 +66,12 @@ chmod 600 .env
 
 Completar `.env` con Supabase y los secretos de producción. No commitear ese archivo.
 
+El workflow de deploy hace el login a GHCR y ejecuta el pull. Para probar manualmente:
+
 ```bash
 docker login ghcr.io -u <usuario>
 docker compose pull
-docker compose up -d
+docker compose up -d --wait --wait-timeout 180
 ```
 
 ## Nginx y TLS

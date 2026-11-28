@@ -119,7 +119,7 @@ No poner lógica de negocio en controllers ni acceso a datos en services.
 - Spring no lee `.env` automáticamente; Infisical inyecta variables de entorno.
 - No commitear `.env`, `.infisical.yaml` ni secretos reales.
 - No agregar secretos a variables `VITE_*`; terminan en el bundle público.
-- Las imágenes se publican en GHCR privado; Oracle usa un token de solo lectura de paquetes.
+- Las imágenes se publican en GHCR privado; el workflow hace login en Oracle con el `GITHUB_TOKEN` antes del pull. Un PAT con `read:packages` queda solo para pruebas manuales.
 
 ## Seguridad
 
@@ -129,6 +129,7 @@ No poner lógica de negocio en controllers ni acceso a datos en services.
 - `POST /api/auth/logout` revoca la fila de `auth_sessions`; no confiar solo en borrar la cookie.
 - Login limitado con `LoginRateLimiter` (5 intentos / 15 min por correo e IP); registro con `RegistrationRateLimiter`.
 - Las lecturas de IA tienen cuota diaria (`ReadingQuotaService`); la generación no retiene una conexión de base de datos.
+- La generación de una lectura es idempotente por carta y periodo. El frontend no aborta el POST al desmontar: guarda un marcador en `sessionStorage`, reutiliza el job en memoria y consulta `/api/readings/current` hasta recuperar el resultado. El `ReadingGenerationGate` evita duplicar la llamada a la IA.
 - En producción, `app.auth.secure=true` y `app.auth.same-site=None`; el frontend y el backend están en dominios distintos. El backend usa `server.forward-headers-strategy=framework` detrás del proxy.
 - Nginx debe sobrescribir `X-Forwarded-For` con `$remote_addr`; no usar `$proxy_add_x_forwarded_for`, porque el cliente puede falsificar la IP y evadir los límites por IP.
 - El perfil `prod` usa `CORS_ALLOWED_ORIGINS` con el origen exacto del frontend. No usar comodines con `allowCredentials=true`.
@@ -143,11 +144,12 @@ No poner lógica de negocio en controllers ni acceso a datos en services.
 - No mockear PostgreSQL en tests de integración; usar Testcontainers.
 - Antes de cerrar un cambio de frontend: `cd frontend && pnpm test && pnpm test:e2e`.
 - Playwright usa Chromium y WebKit; instalar con `pnpm exec playwright install chromium webkit`.
+- Cobertura actual: backend **116 tests**, motor **15 tests**, frontend **16 tests** y **26 E2E** (25 pasan y 1 skip de `scrollbar-color` fuera de Chromium).
 - CI: `.github/workflows/backend-ci.yml`, jobs `backend-tests`, `engine-tests` y `frontend-tests`.
 - `backend-ci.yml` corre en PRs hacia `main`.
 - `.github/workflows/publish-images.yml` corre al mergear a `main`: publica backend y motor en GHCR privado y despliega en Oracle.
 - Vercel despliega el frontend al mergear a `main`; el proyecto usa Root Directory `frontend` y `VITE_API_URL` como variable de build.
-- El deploy de Oracle espera `/actuator/health` antes de considerarse exitoso.
+- El deploy de Oracle autentica GHCR con `GITHUB_TOKEN`, usa swap en la instancia de 1 GB y espera `/actuator/health` con timeouts acotados.
 - `main` requiere PR y los checks `backend-tests`, `engine-tests` y `frontend-tests`; reviews requeridos: `0`.
 - No hacer force-push ni borrar `main`.
 - Rama de trabajo: `dev`.
@@ -170,4 +172,5 @@ No poner lógica de negocio en controllers ni acceso a datos en services.
 1. Reemplazar el dominio temporal de la API por uno propio cuando corresponda.
 2. Si el motor va en otro host: `ASTRO_ENGINE_HOST=0.0.0.0` y `ASTRO_ENGINE_TOKEN`; mantenerlo en red privada.
 3. No desplegar ni crear recursos en la nube sin confirmación explícita.
-4. Hardening opcional post-MVP: verificación de correo, recuperación de contraseña, MFA, borrado/retención de datos y pinning de CI.
+4. Si el host de 1 GB vuelve a saturarse, evaluar una forma con más CPU/RAM o una imagen nativa; GraalVM no resuelve por sí solo el pull ni el CPU steal.
+5. Hardening opcional post-MVP: verificación de correo, recuperación de contraseña, MFA, borrado/retención de datos y pinning de CI.

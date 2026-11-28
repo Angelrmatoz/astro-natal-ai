@@ -55,11 +55,14 @@ Los valores reales vienen de:
 
 | Variable | Descripción |
 |---|---|
-| `DB_HOST` | Host de PostgreSQL |
-| `DB_PORT` | Puerto de PostgreSQL |
-| `POSTGRES_DB` | Base de datos |
-| `POSTGRES_USER` | Usuario |
+| `DB_HOST` | Host de PostgreSQL en desarrollo |
+| `DB_PORT` | Puerto de PostgreSQL en desarrollo |
+| `POSTGRES_DB` | Base de datos en desarrollo |
+| `POSTGRES_USER` | Usuario en desarrollo |
 | `POSTGRES_PASSWORD` | Contraseña; obligatoria, sin default en Compose |
+| `PROD_DB_URL` | URL JDBC completa para producción; en Supabase incluye `sslmode=require` |
+| `PROD_DB_USERNAME` | Usuario de producción/Supabase |
+| `PROD_DB_PASSWORD` | Contraseña de producción/Supabase |
 | `JWT_SECRET` | Secreto HS256, mínimo 32 bytes |
 | `JWT_TTL` | Duración, por ejemplo `PT24H` |
 | `JWT_ISSUER` | Emisor del JWT |

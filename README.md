@@ -59,6 +59,9 @@ Los `.env` reales están ignorados por git.
 | `POSTGRES_DB` | Nombre de la base |
 | `POSTGRES_USER` | Usuario de la base |
 | `POSTGRES_PASSWORD` | Contraseña de la base; obligatoria, sin default en Compose |
+| `PROD_DB_URL` | URL JDBC completa de Supabase/pooler para el perfil `prod` |
+| `PROD_DB_USERNAME` | Usuario de Supabase/pooler para `prod` |
+| `PROD_DB_PASSWORD` | Contraseña de Supabase/pooler para `prod` |
 | `JWT_SECRET` | Firma de tokens; mínimo 32 bytes |
 | `JWT_TTL` | Duración del token, por ejemplo `PT24H` |
 | `JWT_ISSUER` | Emisor del token |

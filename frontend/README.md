@@ -129,6 +129,7 @@ F1–F6 completados: rutas y guard de sesión, registro con datos de nacimiento,
 - `VITE_API_URL` se configura en el proyecto de Vercel para Production y Preview.
 - `CORS_ALLOWED_ORIGINS` del backend debe contener el origen exacto del frontend.
 - Las lecturas de IA se generan en segundo plano y se recuperan con polling; no se reinician al cambiar de ruta o pestaña.
+- En producción, frontend y API comparten dominio registrable mediante subdominios para que Safari no bloquee la cookie como third-party. Login validado con Playwright WebKit móvil.
 - `vercel.json` define el rewrite del SPA, CSP, `X-Frame-Options`, HSTS, `Referrer-Policy` y `nosniff`.
 
 El frontend consume la API del backend en `/api`; los contratos están estables desde F1.

@@ -109,16 +109,16 @@ frontend/
 - Modo de producto: **Operate**. Prioriza legibilidad, jerarquía y estados reales sobre decoración.
 - Tipografía: Instrument Serif (autoalojada, licencia OFL en `src/assets/fonts/OFL.txt`) para títulos; pila del sistema para texto.
 - Paleta en `src/index.css`: tinta fría de fondo, latón como único acento, tema claro y oscuro por `prefers-color-scheme`.
-- Sin librería de UI ni CSS. Tokens semánticos, bordes de 1 px, sin sombras.
+- Sin librería de UI ni CSS. Tokens semánticos, bordes de 1 px y sombras solo en interacción.
 - Formularios con validación nativa y `:user-invalid`: el error no aparece hasta que el usuario interactúa. `aria-invalid` se sincroniza desde `AuthShell`.
-- Movimiento: una sola animación, el arco del dial; se desactiva con `prefers-reduced-motion`.
+- Movimiento: transiciones de ruta con View Transitions, entrada escalonada del menú móvil y microinteracciones en botones, tablas y lecturas. Todo el movimiento espacial se desactiva con `prefers-reduced-motion`.
 
 ## Estado
 
-F1–F6 completados: rutas y guard de sesión, registro con datos de nacimiento, carta natal con lectura integral, tránsitos, lecturas diaria/semanal/mensual, perfil editable y pruebas unitarias/E2E. Pendiente:
+F1–F6 completados: rutas y guard de sesión, registro con datos de nacimiento, carta natal con lectura integral, tránsitos, lecturas diaria/semanal/mensual, perfil editable, navegación móvil, animaciones y pruebas unitarias/E2E.
 
-- Despliegue del frontend (F7). `vercel.json` ya define CSP, `X-Frame-Options`, HSTS, `Referrer-Policy` y `nosniff`.
-- CORS y variables de producción.
+- Pendiente: despliegue del frontend en Vercel y configuración de `VITE_API_URL`/CORS.
+- `vercel.json` ya define CSP, `X-Frame-Options`, HSTS, `Referrer-Policy` y `nosniff`.
 
 El frontend consume la API del backend en `/api`; los contratos están estables desde F1.
 

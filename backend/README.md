@@ -182,8 +182,9 @@ curl.exe -s http://localhost:8080/api/charts/me -H "Authorization: Bearer $token
 
 ## Estado
 
-- Autenticación, carta natal, tránsitos, lecturas IA, CORS y health del engine implementados.
-- Seguridad: remediación cerrada; ver `SECURITY-REMEDIATION.md`. Migración `V5` aplicada.
+- Autenticación, carta natal, borradores, tránsitos, lecturas IA, CORS y health del engine implementados.
+- Imagen JVM multi-stage, GHCR privado y despliegue en Oracle; el perfil `prod` lee Supabase desde entorno.
+- Seguridad: cookies HttpOnly, CSRF de doble envío, revocación de sesiones y cuota de IA. Migración `V6` aplicada.
 - `astro-engine` implementado y verificado contra JPL Horizons con error menor a `0.01°`.
 - Lectura integral de carta (`type: natal`) con Gemma 4; modelo principal `gemma-4-31b-it` y cadena de fallbacks `gemma-4-26b-a4b-it`, `gemini-flash-lite-latest`, `gemini-3.1-flash-lite`. El cliente usa la API `v1beta` porque el alias `gemini-flash-lite-latest` no existe en `v1`.
 - Los tests mockean motor e IA; el flujo real se valida con Postgres, motor y clave de Google arriba.

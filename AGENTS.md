@@ -16,9 +16,10 @@ El backend se construye primero; el frontend consume contratos estables.
 ## Estado
 
 - Implementado: autenticación JWT, carta natal, tránsitos, lecturas IA, CORS, health del engine, `astro-engine` y persistencia.
-- Frontend F1–F6 completos: registro con nacimiento, onboarding, carta, tránsitos, lecturas, perfil y E2E.
-- Remediación de seguridad cerrada: 7 hallazgos y 2 leads corregidos. Ver `SECURITY-AUDIT.md` y `SECURITY-REMEDIATION.md`.
-- Pendiente del plan: F7 (despliegue).
+- Frontend F1–F6 completos: registro con nacimiento, onboarding, carta, tránsitos, lecturas, perfil, navegación móvil, scrollbar temática y transiciones entre rutas.
+- Backend desplegado en Oracle Cloud con PostgreSQL de producción en Supabase.
+- Imágenes de backend y motor publicadas de forma privada en GHCR; el deploy se ejecuta al mergear a `main`.
+- Pendiente: despliegue del frontend en Vercel y endurecimiento post-MVP.
 
 ## Estructura
 
@@ -27,11 +28,10 @@ astro-natal-ai/
 ├── backend/      Spring Boot, PostgreSQL, tests
 ├── astro-engine/ cálculo astrológico (Node, puerto 3001)
 ├── frontend/     Vite + React + TypeScript
-├── .github/      CI de GitHub Actions
+├── deploy/       Configuración de Oracle y Nginx
+├── .github/      CI, GHCR y deploy
 ├── .run/         Run configuration compartida de IntelliJ
 ├── README.md
-├── SECURITY-AUDIT.md
-├── SECURITY-REMEDIATION.md
 └── AGENTS.md
 ```
 
@@ -111,11 +111,14 @@ No poner lógica de negocio en controllers ni acceso a datos en services.
 - Variables: ver `backend/.env.example`.
 - `JWT_SECRET` es obligatorio y debe tener al menos 32 bytes.
 - `POSTGRES_PASSWORD` es obligatoria; el compose no tiene default.
+- `dev` usa `DB_HOST`, `DB_PORT`, `POSTGRES_DB`, `POSTGRES_USER` y `POSTGRES_PASSWORD`.
+- `prod` usa `PROD_DB_URL`, `PROD_DB_USERNAME` y `PROD_DB_PASSWORD`; la URL incluye `sslmode=require` para Supabase.
 - Límites: `AUTH_REGISTRATION_LIMIT` (20/hora por IP) y `AI_DAILY_LIMIT` (10 por usuario/día).
 - Motor: `ASTRO_ENGINE_URL`, `ASTRO_ENGINE_TOKEN` y `ASTRO_ENGINE_HOST`.
 - Spring no lee `.env` automáticamente; Infisical inyecta variables de entorno.
 - No commitear `.env`, `.infisical.yaml` ni secretos reales.
 - No agregar secretos a variables `VITE_*`; terminan en el bundle público.
+- Las imágenes se publican en GHCR privado; Oracle usa un token de solo lectura de paquetes.
 
 ## Seguridad
 
@@ -138,7 +141,9 @@ No poner lógica de negocio en controllers ni acceso a datos en services.
 - Antes de cerrar un cambio de frontend: `cd frontend && pnpm test && pnpm test:e2e`.
 - Playwright usa Chromium y WebKit; instalar con `pnpm exec playwright install chromium webkit`.
 - CI: `.github/workflows/backend-ci.yml`, jobs `backend-tests`, `engine-tests` y `frontend-tests`.
-- El workflow corre en PRs hacia `main`; no corre al hacer merge.
+- `backend-ci.yml` corre en PRs hacia `main`.
+- `.github/workflows/publish-images.yml` corre al mergear a `main`: publica backend y motor en GHCR privado y despliega en Oracle.
+- El deploy espera `/actuator/health` antes de considerarse exitoso.
 - `main` requiere PR y los checks `backend-tests`, `engine-tests` y `frontend-tests`; reviews requeridos: `0`.
 - No hacer force-push ni borrar `main`.
 - Rama de trabajo: `dev`.
@@ -152,13 +157,14 @@ No poner lógica de negocio en controllers ni acceso a datos en services.
 - No exponer entidades directamente en controllers.
 - No imprimir secretos en logs, tests ni respuestas.
 - Documentación humana en los `README.md`; este archivo es para agentes.
-- `PLAN.md` y `CONTEXT.md` son documentos locales: están en `.gitignore` y no se versionan.
+- `CONTEXT.md` es local y está ignorado por git.
 - `AGENTS.md` sí se versiona: es el contrato operativo del repositorio.
+- No incluir datos personales, IPs, dominios, correos, credenciales ni identificadores de infraestructura en la documentación versionada.
 
 ## Pendientes
 
-1. F7: despliegue. Dockerfiles de backend y motor, build del frontend y variables de producción.
-2. Elegir proveedor antes de desplegar (Vercel para el frontend; backend y motor en Render/Railway/Fly o VPS; PostgreSQL gestionado).
+1. Desplegar el frontend en Vercel y fijar `VITE_API_URL` y `CORS_ALLOWED_ORIGINS`.
+2. Reemplazar el dominio temporal de la API por uno propio cuando corresponda.
 3. Si el motor va en otro host: `ASTRO_ENGINE_HOST=0.0.0.0` y `ASTRO_ENGINE_TOKEN`; mantenerlo en red privada.
 4. No desplegar ni crear recursos en la nube sin confirmación explícita.
 5. Hardening opcional post-MVP: verificación de correo, recuperación de contraseña, MFA, borrado/retención de datos y pinning de CI.

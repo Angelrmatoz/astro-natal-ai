@@ -142,10 +142,13 @@ function ReadingsDetail({ chart }: { chart: ChartResponse }) {
       <div className="reading__actions">
         {!reading && !checking ? (
           <button type="button" className="button" onClick={handleGenerate} disabled={pending}>
-            {pending ? 'Generando… puede tardar un minuto' : `Generar lectura ${phrase}`}
+            {pending ? 'Generando… puede tardar unos minutos' : `Generar lectura ${phrase}`}
           </button>
         ) : null}
-        <span className="muted">Interpretación astrológica, no consejo médico ni legal.</span>
+        <span className="muted">
+          Interpretación astrológica, no consejo médico ni legal. Tus datos de nacimiento se envían
+          a Google AI para generar la lectura.
+        </span>
       </div>
     </div>
   )

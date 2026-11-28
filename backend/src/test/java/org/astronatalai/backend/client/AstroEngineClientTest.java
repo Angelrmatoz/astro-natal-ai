@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.http.HttpMethod.POST;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
@@ -34,7 +35,7 @@ class AstroEngineClientTest {
     void setUp() {
         RestClient.Builder builder = RestClient.builder();
         server = MockRestServiceServer.bindTo(builder).build();
-        client = new AstroEngineClient(builder, "https://engine.test");
+        client = new AstroEngineClient(builder, "https://engine.test", "");
     }
 
     @Test
@@ -98,6 +99,20 @@ class AstroEngineClientTest {
         assertThat(transits.get("planets").get(0).get("name").asString()).isEqualTo("Mars");
         assertThat(transits.get("aspects").get(0).get("type").asString()).isEqualTo("square");
         server.verify();
+    }
+
+    @Test
+    void sendsTheEngineTokenWhenConfigured() {
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer tokenServer = MockRestServiceServer.bindTo(builder).build();
+        AstroEngineClient tokenClient = new AstroEngineClient(builder, "https://engine.test", "secret");
+
+        tokenServer.expect(requestTo(startsWith("https://engine.test/health")))
+                .andExpect(header("Authorization", "Bearer secret"))
+                .andRespond(withSuccess());
+
+        assertThat(tokenClient.health()).isTrue();
+        tokenServer.verify();
     }
 
     @Test

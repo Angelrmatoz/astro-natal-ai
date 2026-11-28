@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { saveChart } from '../api/astro'
+import { calculateChart } from '../api/astro'
 import { useAuth } from '../auth/useAuth'
 import { AuthShell } from '../components/AuthShell'
 import { BirthDataFields } from '../components/BirthDataFields'
@@ -39,29 +39,29 @@ export function RegisterPage() {
         String(data.get('nombre') ?? ''),
         String(data.get('email') ?? ''),
         String(data.get('password') ?? ''),
+        chartRequest,
       )
+      setCreated(true)
+      try {
+        await calculateChart()
+        navigate('/chart', { replace: true })
+      } catch (cause) {
+        navigate('/onboarding', {
+          replace: true,
+          state: { draft: chartRequest, error: chartErrorMessage(cause) },
+        })
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se pudo crear la cuenta')
+    } finally {
       setPending(false)
-      return
-    }
-
-    setCreated(true)
-    try {
-      await saveChart(chartRequest)
-      navigate('/chart', { replace: true })
-    } catch (cause) {
-      navigate('/onboarding', {
-        replace: true,
-        state: { error: chartErrorMessage(cause), draft: chartRequest },
-      })
     }
   }
 
   return (
     <AuthShell
       title="Crea tu cuenta"
-      lede="Con tu fecha y lugar de nacimiento calculamos tu carta. Puedes editar estos datos después."
+      lede="Creamos tu cuenta con tus datos de nacimiento y calculamos tu carta natal al terminar."
       footer={
         <p>
           ¿Ya tienes cuenta? <Link to="/login">Inicia sesión</Link>
@@ -126,7 +126,7 @@ export function RegisterPage() {
         ) : null}
 
         <button type="submit" className="button button--block" disabled={pending}>
-          {pending ? 'Creando tu carta…' : 'Crear cuenta y calcular mi carta'}
+          {pending ? 'Creando tu cuenta y calculando…' : 'Crear cuenta y calcular mi carta'}
         </button>
       </form>
     </AuthShell>

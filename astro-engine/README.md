@@ -7,6 +7,9 @@ nacimiento y devuelve las posiciones planetarias, el ascendente, las casas y los
 - Librería astronómica: [`astronomy-engine`](https://github.com/cosinekitty/astronomy) (licencia MIT).
 - Sistema de casas: signos completos (`whole-sign`).
 - Puerto por defecto: `3001` (`PORT`).
+- Host por defecto: `127.0.0.1` (`ASTRO_ENGINE_HOST`). En Docker/red interna se puede cambiar, pero no se debe publicar.
+- Token opcional: `ASTRO_ENGINE_TOKEN`. Si está definido, `/natal-chart` y `/transits` exigen `Authorization: Bearer <token>`.
+- Límite de entrada: 1 MB y máximo 20 planetas en `/transits`.
 
 ## Comandos
 
@@ -60,7 +63,7 @@ Sin hora de nacimiento: `ascendant`, `midheaven` son `null` y `houses` es `[]`.
 ### `POST /transits`
 
 ```json
-{ "carta": { "planets": [] }, "fecha": "2026-11-17" }
+{ "carta": { "planets": [{ "name": "Sol", "longitude": 54.3 }] }, "fecha": "2026-11-17" }
 ```
 
 `carta` es la respuesta completa de `/natal-chart`. `fecha` es opcional (por defecto, hoy).

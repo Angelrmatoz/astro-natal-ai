@@ -22,6 +22,10 @@ astro-engine/node_modules/
 .vscode/
 *.iml
 
+# Herramientas locales
+.codegraph/
+.gemini/
+
 # Sistema
 Thumbs.db
 .DS_Store

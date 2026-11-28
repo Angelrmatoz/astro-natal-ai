@@ -9,6 +9,7 @@ El proyecto se construye primero el backend, con contratos estables y tests, y d
 - Backend: autenticación JWT, carta natal, tránsitos, lecturas IA (diaria, semanal, mensual e integral de carta) y persistencia en PostgreSQL.
 - `astro-engine`: sidecar de cálculo astrológico con `astronomy-engine`; posiciones verificadas contra JPL Horizons con error menor a `0.01°`.
 - Frontend: fundaciones SPA, registro con datos de nacimiento, perfil editable, carta natal, tránsitos y lecturas.
+- Seguridad: remediación cerrada de 7 hallazgos y 2 leads; ver `SECURITY-REMEDIATION.md`.
 - Pendiente: despliegue (F7).
 
 ## Stack
@@ -18,7 +19,7 @@ El proyecto se construye primero el backend, con contratos estables y tests, y d
 - Frontend: Vite 8, React 19, TypeScript 7, React Router, pnpm.
 - Infraestructura: Docker Compose para PostgreSQL, Testcontainers para integración.
 - Secretos: Infisical.
-- IA: Gemma 4 vía Google GenAI SDK.
+- IA: Gemma 4 con fallbacks a Gemini Flash Lite vía Google GenAI SDK.
 
 ## Estructura
 
@@ -57,16 +58,22 @@ Los `.env` reales están ignorados por git.
 | `DB_PORT` | Puerto de PostgreSQL |
 | `POSTGRES_DB` | Nombre de la base |
 | `POSTGRES_USER` | Usuario de la base |
-| `POSTGRES_PASSWORD` | Contraseña de la base |
+| `POSTGRES_PASSWORD` | Contraseña de la base; obligatoria, sin default en Compose |
 | `JWT_SECRET` | Firma de tokens; mínimo 32 bytes |
 | `JWT_TTL` | Duración del token, por ejemplo `PT24H` |
 | `JWT_ISSUER` | Emisor del token |
 | `GEOCODING_URL` | Base de Open-Meteo Geocoding |
 | `ASTRO_ENGINE_URL` | URL interna del motor astrológico |
+| `ASTRO_ENGINE_TOKEN` | Token compartido con el motor; obligatorio si no es loopback |
 | `GOOGLE_AI_API_KEY` | API key de Google AI Studio |
 | `GOOGLE_AI_MODEL` | Modelo principal, `gemma-4-31b-it` |
-| `GOOGLE_AI_FALLBACK_MODEL` | Fallback, `gemma-4-26b-a4b-it` |
-| `GOOGLE_AI_TIMEOUT_SECONDS` | Timeout de la llamada a IA, en segundos |
+| `GOOGLE_AI_FALLBACK_MODEL` | Fallback 1, `gemma-4-26b-a4b-it` |
+| `GOOGLE_AI_FALLBACK_MODEL_2` | Fallback 2, `gemini-flash-lite-latest` |
+| `GOOGLE_AI_FALLBACK_MODEL_3` | Fallback 3, `gemini-3.1-flash-lite` |
+| `GOOGLE_AI_TIMEOUT_SECONDS` | Timeout por modelo, en segundos (100) |
+| `GOOGLE_AI_TOTAL_TIMEOUT_SECONDS` | Presupuesto total de la cadena de IA, en segundos (240) |
+| `AI_DAILY_LIMIT` | Lecturas de IA por usuario y día (10) |
+| `AUTH_REGISTRATION_LIMIT` | Registros por IP y hora (20) |
 | `CORS_ALLOWED_ORIGINS` | Origen permitido del frontend, separado por comas |
 
 `application.properties` es el archivo central. Los perfiles `dev` y `prod` solo contienen overrides; los valores vienen de `.env`, Infisical o variables de IntelliJ. `server.port=8080` está fijado en el central.
@@ -138,6 +145,8 @@ pnpm test:e2e
 
 El backend usa JUnit 5, Mockito y Testcontainers. El motor valida sus posiciones contra fixtures de JPL Horizons con tolerancia de `0.01°`. El frontend usa Jest y React Testing Library para componentes, y Playwright con Chromium y WebKit para flujos.
 
+Estado actual: backend **116 tests**, motor **15 tests**, frontend **14 tests** y **22 E2E**.
+
 ## API
 
 | Método | Ruta | Descripción |
@@ -146,7 +155,7 @@ El backend usa JUnit 5, Mockito y Testcontainers. El motor valida sus posiciones
 | `POST` | `/api/auth/login` | Login y cookie de sesión |
 | `POST` | `/api/auth/logout` | Revoca la sesión |
 | `GET` | `/api/auth/me` | Usuario de la sesión |
-| `GET` | `/api/auth/csrf` | Cookie CSRF |
+| `GET` | `/api/auth/csrf` | Cookie CSRF y token en el cuerpo |
 | `PATCH` | `/api/users/me` | Nombre y zona horaria del perfil |
 | `GET` | `/api/geocoding/search?q=` | Sugerencias de ciudades con coordenadas |
 | `POST` | `/api/charts` | Crear/actualizar carta natal |
@@ -158,7 +167,7 @@ El backend usa JUnit 5, Mockito y Testcontainers. El motor valida sus posiciones
 ## CI y ramas
 
 - `dev` es la rama de trabajo.
-- `main` está protegida: requiere PR y el check `backend-tests`.
+- `main` está protegida: requiere PR y los checks `backend-tests`, `engine-tests` y `frontend-tests`.
 - El workflow corre en pull requests hacia `main`; no se ejecuta al hacer merge.
 - Reviews requeridos: `0`.
 - No se permiten force-push ni borrado de `main`.
@@ -170,8 +179,8 @@ El backend usa JUnit 5, Mockito y Testcontainers. El motor valida sus posiciones
 - `JWT_SECRET` es obligatorio; si falta, el backend falla al arrancar.
 - Contraseñas con BCrypt; mínimo 12 caracteres.
 - La sesión viaja en cookie `HttpOnly` (`AUTH_TOKEN`); el JWT no se guarda en `localStorage`.
-- Mutaciones con cookie exigen CSRF de doble envío (`XSRF-TOKEN` + `X-XSRF-TOKEN`).
+- Mutaciones con cookie exigen CSRF de doble envío (`XSRF-TOKEN` + `X-XSRF-TOKEN`). El SPA obtiene el token del cuerpo de `/api/auth/csrf` para funcionar entre dominios.
 - `POST /api/auth/logout` revoca la sesión en base de datos; un token revocado devuelve 401.
-- Login limitado a 5 intentos por correo e IP cada 15 minutos.
+- Login limitado a 5 intentos por correo e IP cada 15 minutos; registro limitado por IP y lecturas de IA con cuota diaria.
 - En producción, `AUTH_COOKIE_SECURE=true` y `AUTH_COOKIE_SAME_SITE=None`; el HTTPS lo aporta la plataforma.
 - El `astro-engine` calcula la carta y los tránsitos; el backend no inventa posiciones.

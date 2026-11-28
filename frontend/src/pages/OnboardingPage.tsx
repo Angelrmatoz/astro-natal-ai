@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { saveChart } from '../api/astro'
-import type { ChartRequest } from '../api/types'
+import { calculateChart, getChartDraft, saveChart } from '../api/astro'
+import type { ChartRequest, ChartResponse } from '../api/types'
 import { useAuth } from '../auth/useAuth'
 import { useMyChart } from '../chart/useMyChart'
 import { BirthDataFields } from '../components/BirthDataFields'
@@ -31,6 +31,28 @@ export function OnboardingPage() {
   const state = (location.state as OnboardingState | null) ?? {}
   const [error, setError] = useState<string | null>(state.error ?? null)
   const [pending, setPending] = useState(false)
+  const [draft, setDraft] = useState<ChartResponse | null>(null)
+  const [loaded, setLoaded] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [calculating, setCalculating] = useState(false)
+
+  useEffect(() => {
+    if (status !== 'missing') {
+      return
+    }
+    const controller = new AbortController()
+    getChartDraft(controller.signal)
+      .then((result) => {
+        setDraft(result)
+        setLoaded(true)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setLoaded(true)
+        }
+      })
+    return () => controller.abort()
+  }, [status])
 
   if (status === 'ready') {
     return <Navigate to="/chart" replace />
@@ -53,29 +75,76 @@ export function OnboardingPage() {
     }
   }
 
+  async function handleCalculate() {
+    setError(null)
+    setCalculating(true)
+    try {
+      await calculateChart()
+      navigate('/chart', { replace: true })
+    } catch (cause) {
+      setError(chartErrorMessage(cause))
+    } finally {
+      setCalculating(false)
+    }
+  }
+
+  const initial = state.draft ?? draft ?? undefined
+  const showSummary = draft !== null && !editing && !state.draft
+
   return (
     <div className="stack">
       <header className="page__header">
         <h1 className="display">Tus datos de nacimiento</h1>
         <p className="lede">
-          Con la fecha, la hora y el lugar calculamos tu carta natal. La hora es opcional: sin ella
-          perdemos el ascendente y las casas, pero no los planetas ni los aspectos.
+          {showSummary
+            ? 'Ya tenemos tus datos guardados. Calcula tu carta cuando quieras.'
+            : 'Con la fecha, la hora y el lugar calculamos tu carta natal. La hora es opcional: sin ella perdemos el ascendente y las casas, pero no los planetas ni los aspectos.'}
         </p>
       </header>
 
-      <form className="form form--wide" ref={formRef} onSubmit={handleSubmit} aria-busy={pending}>
-        <BirthDataFields initial={state.draft} fechaMax={todayLocal()} />
-
-        {error ? (
-          <p className="alert" role="alert">
-            {error}
+      {status === 'missing' && !loaded ? (
+        <p className="notice">Buscando tus datos guardados…</p>
+      ) : showSummary ? (
+        <div className="stack">
+          <p className="notice">
+            {draft.fechaNac} · {draft.timeKnown ? draft.horaNac?.slice(0, 5) : 'sin hora'} ·{' '}
+            {draft.ciudad}
           </p>
-        ) : null}
+          <div className="form__actions">
+            <button
+              className="button"
+              type="button"
+              disabled={calculating}
+              onClick={handleCalculate}
+            >
+              {calculating ? 'Calculando…' : 'Calcular mi carta'}
+            </button>
+            <button className="text-button" type="button" onClick={() => setEditing(true)}>
+              Editar datos
+            </button>
+          </div>
+        </div>
+      ) : (
+        <form className="form form--wide" ref={formRef} onSubmit={handleSubmit} aria-busy={pending}>
+          <BirthDataFields initial={initial} fechaMax={todayLocal()} />
 
-        <button type="submit" className="button" disabled={pending}>
-          {pending ? 'Calculando tu carta…' : 'Calcular mi carta'}
-        </button>
-      </form>
+          {error ? (
+            <p className="alert" role="alert">
+              {error}
+            </p>
+          ) : null}
+
+          <button type="submit" className="button" disabled={pending}>
+            {pending ? 'Calculando tu carta…' : 'Calcular mi carta'}
+          </button>
+        </form>
+      )}
+
+      {showSummary && error ? (
+        <p className="alert" role="alert">
+          {error}
+        </p>
+      ) : null}
     </div>
   )
 }

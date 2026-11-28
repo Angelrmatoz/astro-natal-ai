@@ -47,10 +47,16 @@ class AuthServiceTest {
     private LoginRateLimiter loginRateLimiter;
 
     @Mock
+    private RegistrationRateLimiter registrationRateLimiter;
+
+    @Mock
     private PasswordEncoder passwordEncoder;
 
     @Mock
     private JwtService jwtService;
+
+    @Mock
+    private ChartService chartService;
 
     @InjectMocks
     private AuthService authService;
@@ -63,7 +69,7 @@ class AuthServiceTest {
         when(jwtService.issue(any(UUID.class), eq(EMAIL))).thenReturn(TOKEN);
 
         AuthResponse response = authService.register(
-                new RegisterRequest("  Ana@Example.COM ", PASSWORD, " Ana "));
+                new RegisterRequest("  Ana@Example.COM ", PASSWORD, " Ana ", null), "127.0.0.1");
 
         assertThat(response.token()).isEqualTo("token");
         assertThat(response.tokenType()).isEqualTo("Bearer");
@@ -76,13 +82,15 @@ class AuthServiceTest {
         assertThat(saved.getValue().getPasswordHash()).isEqualTo(HASH);
         assertThat(saved.getValue().getNombre()).isEqualTo("Ana");
         verify(authSessionRepository).save(any(AuthSession.class));
+        verify(registrationRateLimiter).checkAndRecord("127.0.0.1");
     }
 
     @Test
     void registerRejectsExistingEmail() {
         when(userRepository.existsByEmail(EMAIL)).thenReturn(true);
 
-        assertThatThrownBy(() -> authService.register(new RegisterRequest(EMAIL, PASSWORD, "Ana")))
+        assertThatThrownBy(() -> authService.register(
+                new RegisterRequest(EMAIL, PASSWORD, "Ana", null), "127.0.0.1"))
                 .isInstanceOf(EmailAlreadyUsedException.class);
 
         verify(userRepository, never()).saveAndFlush(any(User.class));

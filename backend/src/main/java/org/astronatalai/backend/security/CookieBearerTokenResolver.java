@@ -11,10 +11,11 @@ import org.springframework.security.oauth2.server.resource.web.DefaultBearerToke
  */
 public final class CookieBearerTokenResolver implements BearerTokenResolver {
 
-    private static final Set<String> PUBLIC_AUTH_PATHS = Set.of(
+    private static final Set<String> PUBLIC_PATHS = Set.of(
             "/api/auth/login",
             "/api/auth/register",
-            "/api/auth/csrf");
+            "/api/auth/csrf",
+            "/api/geocoding/search");
 
     private final DefaultBearerTokenResolver headerResolver = new DefaultBearerTokenResolver();
     private final String cookieName;
@@ -26,7 +27,7 @@ public final class CookieBearerTokenResolver implements BearerTokenResolver {
     @Override
     public String resolve(HttpServletRequest request) {
         String path = request.getRequestURI();
-        if (PUBLIC_AUTH_PATHS.contains(path)) {
+        if (PUBLIC_PATHS.contains(path) || path.startsWith("/actuator/health")) {
             return null;
         }
         String headerToken = headerResolver.resolve(request);

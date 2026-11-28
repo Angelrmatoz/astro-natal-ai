@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -24,6 +25,7 @@ import org.astronatalai.backend.entity.BirthChart;
 import org.astronatalai.backend.entity.Reading;
 import org.astronatalai.backend.entity.User;
 import org.astronatalai.backend.exception.ChartNotFoundException;
+import org.astronatalai.backend.exception.TooManyRequestsException;
 import org.astronatalai.backend.repository.BirthChartRepository;
 import org.astronatalai.backend.repository.ReadingRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,6 +34,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -57,6 +61,11 @@ class ReadingServiceTest {
     @Mock
     private PromptBuilder promptBuilder;
 
+    @Mock
+    private ReadingQuotaService readingQuotaService;
+
+    private final ReadingGenerationGate generationGate = new ReadingGenerationGate();
+
     private ReadingService readingService;
     private BirthChart chart;
     private JsonNode chartData;
@@ -67,7 +76,8 @@ class ReadingServiceTest {
         Clock clock = Clock.fixed(Instant.parse("2026-11-14T12:00:00Z"), ZoneOffset.UTC);
         readingService = new ReadingService(
                 birthChartRepository, readingRepository, astroEngineClient,
-                gemmaClient, promptBuilder, clock);
+                gemmaClient, promptBuilder, readingQuotaService, generationGate, clock);
+        lenient().when(readingQuotaService.tryConsume(any(), any())).thenReturn(true);
 
         chart = mock(BirthChart.class);
         chartData = JsonMapper.builder().build().readTree("""
@@ -106,6 +116,7 @@ class ReadingServiceTest {
         verify(readingRepository).saveAndFlush(saved.capture());
         assertThat(saved.getValue().getTransitosSnapshot()).isEqualTo(transitData);
         assertThat(saved.getValue().getModelo()).isEqualTo("gemma-4-31b-it");
+        verify(readingQuotaService).tryConsume(USER_ID, TODAY);
     }
 
     @Test
@@ -145,7 +156,7 @@ class ReadingServiceTest {
                 Instant.parse("2026-11-16T03:00:00Z"), ZoneOffset.UTC);
         ReadingService service = new ReadingService(
                 birthChartRepository, readingRepository, astroEngineClient,
-                gemmaClient, promptBuilder, localClock);
+                gemmaClient, promptBuilder, readingQuotaService, generationGate, localClock);
 
         when(chart.getId()).thenReturn(CHART_ID);
         when(chart.getTimezone()).thenReturn("America/Santo_Domingo");
@@ -176,7 +187,7 @@ class ReadingServiceTest {
                 Instant.parse("2026-11-15T23:30:00Z"), ZoneOffset.UTC);
         ReadingService service = new ReadingService(
                 birthChartRepository, readingRepository, astroEngineClient,
-                gemmaClient, promptBuilder, madridClock);
+                gemmaClient, promptBuilder, readingQuotaService, generationGate, madridClock);
 
         User user = new User("ana@example.com", "hash", "Ana");
         user.updateTimezone("Europe/Madrid");
@@ -216,7 +227,33 @@ class ReadingServiceTest {
 
         assertThat(response.id()).isEqualTo(existing.getId());
         assertThat(response.contenidoTexto()).isEqualTo("lectura guardada");
-        verifyNoInteractions(astroEngineClient, gemmaClient, promptBuilder);
+        verifyNoInteractions(astroEngineClient, gemmaClient, promptBuilder, readingQuotaService);
+    }
+
+    @Test
+    void refundsQuotaWhenAnotherInstanceSavedTheReadingFirst() {
+        when(chart.getId()).thenReturn(CHART_ID);
+        when(chart.getDatosCarta()).thenReturn(chartData);
+        when(birthChartRepository.findByIdAndUser_Id(CHART_ID, USER_ID))
+                .thenReturn(Optional.of(chart));
+        Reading existing = new Reading(
+                chart, "day", TODAY, TODAY, transitData, "lectura guardada", "gemma-4-31b-it");
+        when(readingRepository.findByChartIdAndTipoAndRangoInicio(
+                CHART_ID, "day", TODAY))
+                .thenReturn(Optional.empty(), Optional.empty(), Optional.of(existing));
+        when(astroEngineClient.transits(chartData, TODAY)).thenReturn(transitData);
+        when(promptBuilder.build(eq(chart), eq(transitData), eq(ReadingType.DAY), any()))
+                .thenReturn("prompt");
+        when(gemmaClient.generate("prompt"))
+                .thenReturn(new GemmaClient.GeneratedText("lectura", "gemma-4-31b-it"));
+        when(readingRepository.saveAndFlush(any(Reading.class)))
+                .thenThrow(new DataIntegrityViolationException("duplicate"));
+
+        ReadingResponse response = readingService.generate(
+                USER_ID, new CreateReadingRequest(CHART_ID, "day"));
+
+        assertThat(response.id()).isEqualTo(existing.getId());
+        verify(readingQuotaService).refund(USER_ID, TODAY);
     }
 
     @Test
@@ -228,6 +265,30 @@ class ReadingServiceTest {
                 USER_ID, new CreateReadingRequest(CHART_ID, "day")))
                 .isInstanceOf(ChartNotFoundException.class);
 
+        verifyNoInteractions(astroEngineClient, gemmaClient, promptBuilder, readingQuotaService);
+    }
+
+    @Test
+    void rejectsWhenDailyQuotaIsExhausted() {
+        when(chart.getId()).thenReturn(CHART_ID);
+        when(birthChartRepository.findByIdAndUser_Id(CHART_ID, USER_ID))
+                .thenReturn(Optional.of(chart));
+        when(readingRepository.findByChartIdAndTipoAndRangoInicio(
+                CHART_ID, "day", TODAY)).thenReturn(Optional.empty());
+        when(readingQuotaService.tryConsume(USER_ID, TODAY)).thenReturn(false);
+
+        assertThatThrownBy(() -> readingService.generate(
+                USER_ID, new CreateReadingRequest(CHART_ID, "day")))
+                .isInstanceOf(TooManyRequestsException.class);
+
         verifyNoInteractions(astroEngineClient, gemmaClient, promptBuilder);
+    }
+
+    @Test
+    void generateDoesNotHoldATransaction() throws Exception {
+        assertThat(ReadingService.class
+                .getMethod("generate", UUID.class, CreateReadingRequest.class)
+                .getAnnotation(Transactional.class))
+                .isNull();
     }
 }

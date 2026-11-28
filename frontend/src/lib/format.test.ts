@@ -1,4 +1,4 @@
-import { formatDate, formatPosition, formatTime } from './format'
+import { formatClockTime, formatDate, formatPosition, formatTime } from './format'
 
 describe('formatPosition', () => {
   it('converts decimal degrees to degrees and minutes', () => {
@@ -30,5 +30,19 @@ describe('formatTime', () => {
 
   it('describes a missing time', () => {
     expect(formatTime(null)).toBe('hora desconocida')
+  })
+})
+
+describe('formatClockTime', () => {
+  it('formats the refresh time in the user timezone', () => {
+    const instant = new Date('2026-11-28T01:45:00Z')
+    expect(formatClockTime(instant, 'America/Santo_Domingo')).toBe('21:45')
+    expect(formatClockTime(instant, 'Europe/Madrid')).toBe('02:45')
+  })
+
+  it('falls back to the browser timezone when the IANA zone is invalid', () => {
+    expect(formatClockTime(new Date('2026-11-28T01:45:00Z'), 'Not/AZone')).toMatch(
+      /^\d{2}:\d{2}$/,
+    )
   })
 })

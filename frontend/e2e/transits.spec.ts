@@ -11,18 +11,20 @@ const transits = {
 }
 
 test('shows today transits and their aspects to the chart', async ({ page }) => {
+  let calls = 0
   await seedSession(page)
   await mockSessionApi(page)
   await page.route('**/api/charts/me', (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(chart) }),
   )
-  await page.route('**/api/transits/current', (route) =>
-    route.fulfill({
+  await page.route('**/api/transits/current', (route) => {
+    calls += 1
+    return route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify(transits),
-    }),
-  )
+    })
+  })
 
   await page.goto('/transits')
 
@@ -30,4 +32,12 @@ test('shows today transits and their aspects to the chart', async ({ page }) => 
   await expect(page.getByRole('rowheader', { name: 'Marte' })).toBeVisible()
   await expect(page.getByText('Marte cuadratura Sol')).toBeVisible()
   await expect(page.getByText(/orbe 1\.2°/)).toBeVisible()
+  await expect(page.getByText(/Actualizado \d{2}:\d{2}/)).toBeVisible()
+  expect(calls).toBeGreaterThan(0)
+
+  const callsBeforeReload = calls
+  await page.reload()
+
+  await expect(page.getByRole('rowheader', { name: 'Marte' })).toBeVisible()
+  expect(calls).toBeGreaterThan(callsBeforeReload)
 })

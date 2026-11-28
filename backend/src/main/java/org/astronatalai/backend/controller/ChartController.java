@@ -31,4 +31,14 @@ public class ChartController {
     public ChartResponse me(@AuthenticationPrincipal Jwt jwt) {
         return chartService.me(UUID.fromString(jwt.getSubject()));
     }
+
+    @GetMapping("/draft")
+    public ChartResponse draft(@AuthenticationPrincipal Jwt jwt) {
+        return chartService.draft(UUID.fromString(jwt.getSubject()));
+    }
+
+    @PostMapping("/calculate")
+    public ChartResponse calculate(@AuthenticationPrincipal Jwt jwt) {
+        return chartService.calculate(UUID.fromString(jwt.getSubject()));
+    }
 }

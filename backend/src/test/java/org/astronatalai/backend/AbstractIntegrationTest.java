@@ -17,6 +17,8 @@ import org.springframework.test.context.ActiveProfiles;
         "app.ai.model=test-model",
         "app.ai.fallback-model=test-fallback-model",
         "app.ai.timeout-seconds=60",
+        "app.ai.daily-limit=1000",
+        "app.auth.registration-limit=10000",
         "DB_HOST=localhost",
         "DB_PORT=5432",
         "POSTGRES_DB=test",

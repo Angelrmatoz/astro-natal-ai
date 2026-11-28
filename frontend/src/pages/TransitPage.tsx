@@ -7,11 +7,12 @@ import { useAuth } from '../auth/useAuth'
 import { useMyChart } from '../chart/useMyChart'
 import { PlanetTable } from '../components/PlanetTable'
 import { chartErrorMessage } from '../forms/chartErrorMessage'
-import { formatDate } from '../lib/format'
+import { formatClockTime, formatDate } from '../lib/format'
 
 function TransitDetail({ chart }: { chart: ChartResponse }) {
   const { session } = useAuth()
   const [transits, setTransits] = useState<TransitResponse | null>(null)
+  const [refreshedAt, setRefreshedAt] = useState<Date | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -21,7 +22,10 @@ function TransitDetail({ chart }: { chart: ChartResponse }) {
     const controller = new AbortController()
 
     getTransits(controller.signal)
-      .then((result) => setTransits(result))
+      .then((result) => {
+        setTransits(result)
+        setRefreshedAt(new Date())
+      })
       .catch((cause: unknown) => {
         if (controller.signal.aborted) {
           return
@@ -61,9 +65,17 @@ function TransitDetail({ chart }: { chart: ChartResponse }) {
       {transits ? (
         <>
           <section aria-labelledby="transit-planets-title">
-            <h2 id="transit-planets-title" className="section-title">
-              Cielo de hoy · {formatDate(transits.fecha)}
-            </h2>
+            <div className="section-heading">
+              <h2 id="transit-planets-title" className="section-title">
+                Cielo de hoy · {formatDate(transits.fecha)}
+              </h2>
+              {refreshedAt ? (
+                <time className="section-meta" dateTime={refreshedAt.toISOString()}>
+                  Actualizado{' '}
+                  {formatClockTime(refreshedAt, session?.user.timezone || chart.timezone)}
+                </time>
+              ) : null}
+            </div>
             <PlanetTable planets={transits.planets} />
           </section>
 

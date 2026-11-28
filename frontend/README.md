@@ -47,7 +47,7 @@ Vite solo expone variables con prefijo `VITE_`. No pongas secretos en variables 
 ## Sesión
 
 - El backend entrega el JWT en una cookie `HttpOnly`; el frontend nunca guarda el token.
-- `apiRequest` usa `credentials: 'include'` y añade `X-XSRF-TOKEN` en mutaciones leyendo la cookie `XSRF-TOKEN`.
+- `apiRequest` usa `credentials: 'include'` y añade `X-XSRF-TOKEN` en mutaciones con el token de `/api/auth/csrf` o, si no está en memoria, con la cookie `XSRF-TOKEN`.
 - Al montar, `AuthProvider` pide `/api/auth/csrf` y valida la sesión con `/api/auth/me`.
 - Logout llama a `POST /api/auth/logout`, que revoca la sesión en el servidor.
 - Contraseñas de mínimo 12 caracteres.
@@ -55,18 +55,20 @@ Vite solo expone variables con prefijo `VITE_`. No pongas secretos en variables 
 ## Scripts
 
 ```powershell
-pnpm dev       # servidor de desarrollo
+pnpm dev       # motor + servidor de desarrollo
 pnpm build     # build de producción
 pnpm preview   # previsualizar build
 pnpm lint      # oxlint
 pnpm test      # Jest + Testing Library
 pnpm test:e2e  # Playwright (Chromium y WebKit)
+pnpm test:live # flujo real contra backend, motor y PostgreSQL locales
 ```
 
 ## Pruebas
 
-- **Unitarias** (`pnpm test`): Jest con transform de SWC sobre jsdom. Cubren formato de posiciones, guard de sesión, login con error y formulario de nacimiento.
-- **E2E** (`pnpm test:e2e`): Playwright con Chromium y WebKit. Interceptan `/api/**`, así que no necesitan backend ni base de datos.
+- **Unitarias** (`pnpm test`): Jest con transform de SWC sobre jsdom. **14 tests**; cubren formato de posiciones y hora, guard de sesión, login con error y formulario de nacimiento.
+- **E2E** (`pnpm test:e2e`): Playwright con Chromium y WebKit. **22 tests** (uno solo en Chromium por `scrollbar-color`); interceptan `/api/**`, así que no necesitan backend ni base de datos. Incluyen la cabecera CSRF en la generación de lectura, la persistencia de la lectura natal al volver a la carta, la navegación móvil y la configuración de cabeceras de Vercel.
+- **Flujo real** (`pnpm test:live`): Playwright con Chromium y WebKit contra el backend en `8080`, el motor en `3001` y PostgreSQL local. Registra una cuenta con datos reales, calcula la carta, cierra sesión y vuelve a entrar. Crea usuarios `live-e2e-*@example.com`; bórralos después en desarrollo.
 - La primera vez, instala los navegadores:
 
 ```powershell
@@ -115,7 +117,7 @@ frontend/
 
 F1–F6 completados: rutas y guard de sesión, registro con datos de nacimiento, carta natal con lectura integral, tránsitos, lecturas diaria/semanal/mensual, perfil editable y pruebas unitarias/E2E. Pendiente:
 
-- Despliegue del frontend (F7).
+- Despliegue del frontend (F7). `vercel.json` ya define CSP, `X-Frame-Options`, HSTS, `Referrer-Policy` y `nosniff`.
 - CORS y variables de producción.
 
 El frontend consume la API del backend en `/api`; los contratos están estables desde F1.

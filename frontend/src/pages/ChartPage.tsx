@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
-import { generateReading } from '../api/astro'
+import { generateReading, getCurrentReading } from '../api/astro'
 import { ApiError } from '../api/client'
 import type { ChartResponse, ReadingResponse } from '../api/types'
 import { useAuth } from '../auth/useAuth'
@@ -20,10 +20,38 @@ function ChartDetail({ chart }: { chart: ChartResponse }) {
   const { datosCarta } = chart
   const [reading, setReading] = useState<ReadingResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [checking, setChecking] = useState(true)
   const [pending, setPending] = useState(false)
 
   const sun = datosCarta.planets.find((planet) => planet.name === 'Sol') ?? null
   const moon = datosCarta.planets.find((planet) => planet.name === 'Luna') ?? null
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    getCurrentReading(chart.id, 'natal', controller.signal)
+      .then((current) => {
+        if (!controller.signal.aborted) {
+          setReading(current)
+        }
+      })
+      .catch((cause: unknown) => {
+        if (controller.signal.aborted) {
+          return
+        }
+        if (cause instanceof ApiError && cause.status === 404) {
+          return
+        }
+        setError(readingMessage(cause))
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setChecking(false)
+        }
+      })
+
+    return () => controller.abort()
+  }, [chart.id, chart.fechaNac])
 
   async function handleReading() {
     if (!session) {
@@ -144,6 +172,8 @@ function ChartDetail({ chart }: { chart: ChartResponse }) {
                 <p key={index}>{paragraph}</p>
               ))}
           </div>
+        ) : checking ? (
+          <p className="muted">Buscando tu lectura…</p>
         ) : (
           <p className="lede">
             Una interpretación de los planetas, las casas y los aspectos de tu carta, redactada con
@@ -158,12 +188,15 @@ function ChartDetail({ chart }: { chart: ChartResponse }) {
         ) : null}
 
         <div className="reading__actions">
-          {reading ? null : (
+          {!reading && !checking ? (
             <button type="button" className="button" onClick={handleReading} disabled={pending}>
               {pending ? 'Analizando…' : 'Analizar mi carta'}
             </button>
-          )}
-          <span className="muted">Interpretación astrológica, no consejo médico ni legal.</span>
+          ) : null}
+          <span className="muted">
+            Interpretación astrológica, no consejo médico ni legal. Tus datos de nacimiento se
+            envían a Google AI para generar la lectura.
+          </span>
         </div>
       </section>
     </div>
@@ -186,5 +219,5 @@ export function ChartPage() {
       </p>
     )
   }
-  return <ChartDetail chart={chart} />
+  return <ChartDetail key={`${chart.id}:${chart.fechaNac}`} chart={chart} />
 }

@@ -9,15 +9,16 @@ Aplicación full-stack de astrología personalizada:
 - Backend: Spring Boot + PostgreSQL.
 - Frontend: SPA Vite + React + TypeScript.
 - Motor astrológico: `astro-engine` (sidecar Node con `astronomy-engine`).
-- IA: Gemma 4 con fallback.
+- IA: Gemma 4 con cadena de fallbacks a Gemini Flash Lite.
 
 El backend se construye primero; el frontend consume contratos estables.
 
 ## Estado
 
 - Implementado: autenticación JWT, carta natal, tránsitos, lecturas IA, CORS, health del engine, `astro-engine` y persistencia.
-- Frontend: fundaciones SPA (rutas, guards, cliente HTTP). Faltan onboarding, carta, tránsitos y lecturas.
-- Pendiente: F2–F7 del frontend y despliegue.
+- Frontend F1–F6 completos: registro con nacimiento, onboarding, carta, tránsitos, lecturas, perfil y E2E.
+- Remediación de seguridad cerrada: 7 hallazgos y 2 leads corregidos. Ver `SECURITY-AUDIT.md` y `SECURITY-REMEDIATION.md`.
+- Pendiente del plan: F7 (despliegue).
 
 ## Estructura
 
@@ -29,6 +30,8 @@ astro-natal-ai/
 ├── .github/      CI de GitHub Actions
 ├── .run/         Run configuration compartida de IntelliJ
 ├── README.md
+├── SECURITY-AUDIT.md
+├── SECURITY-REMEDIATION.md
 └── AGENTS.md
 ```
 
@@ -37,7 +40,7 @@ astro-natal-ai/
 Windows / PowerShell:
 
 ```powershell
-# Base de datos
+# Base de datos (POSTGRES_PASSWORD obligatoria en backend/.env)
 docker compose -f backend/docker-compose.db.yml up -d
 
 # Backend con secretos de Infisical
@@ -71,8 +74,10 @@ El proyecto usa `pnpm` en todos los paquetes Node. No usar `npm` para instalar o
 ## Motor astrológico
 
 - `astro-engine/` es un servidor Node sin framework (`node:http`), puerto `3001`.
+- Escucha en `127.0.0.1` por defecto (`ASTRO_ENGINE_HOST`); si se despliega aparte, usar red privada y `ASTRO_ENGINE_TOKEN`.
 - Librería: `astronomy-engine` (MIT). No usar Swiss Ephemeris: licencia AGPL.
 - Contrato en `astro-engine/README.md`: `GET /health`, `POST /natal-chart`, `POST /transits`.
+- `/transits` acepta como máximo 20 planetas y valida `name`, `longitude` y timezone.
 - Casas de signo completo; sin hora de nacimiento no devuelve ascendente ni casas.
 - El golden test compara contra fixtures de JPL Horizons con tolerancia de `0.01°` (`astro-engine/test/fixtures/`).
 - Antes de cerrar un cambio del motor: `cd astro-engine && pnpm test`.
@@ -105,6 +110,9 @@ No poner lógica de negocio en controllers ni acceso a datos en services.
 - Los valores vienen de `.env`, Infisical o variables de entorno de IntelliJ.
 - Variables: ver `backend/.env.example`.
 - `JWT_SECRET` es obligatorio y debe tener al menos 32 bytes.
+- `POSTGRES_PASSWORD` es obligatoria; el compose no tiene default.
+- Límites: `AUTH_REGISTRATION_LIMIT` (20/hora por IP) y `AI_DAILY_LIMIT` (10 por usuario/día).
+- Motor: `ASTRO_ENGINE_URL`, `ASTRO_ENGINE_TOKEN` y `ASTRO_ENGINE_HOST`.
 - Spring no lee `.env` automáticamente; Infisical inyecta variables de entorno.
 - No commitear `.env`, `.infisical.yaml` ni secretos reales.
 - No agregar secretos a variables `VITE_*`; terminan en el bundle público.
@@ -112,11 +120,14 @@ No poner lógica de negocio en controllers ni acceso a datos en services.
 ## Seguridad
 
 - Contraseñas con BCrypt; mínimo 12 caracteres y máximo 72 (límite de BCrypt).
-- El JWT viaja en cookie `HttpOnly` `AUTH_TOKEN`; nunca guardarlo en `localStorage` ni exponerlo en el SPA.
-- Toda mutación autenticada por cookie debe enviar `X-XSRF-TOKEN`; el backend valida contra la cookie `XSRF-TOKEN`.
+- El JWT viaja en cookie `HttpOnly` `AUTH_TOKEN`; el SPA no lo guarda en `localStorage`. El campo `token` de login/registro queda para clientes API.
+- Toda mutación autenticada por cookie debe enviar `X-XSRF-TOKEN`; el backend valida contra la cookie `XSRF-TOKEN`. `GET /api/auth/csrf` devuelve el token en el cuerpo para el SPA entre dominios.
 - `POST /api/auth/logout` revoca la fila de `auth_sessions`; no confiar solo en borrar la cookie.
-- Login limitado con `LoginRateLimiter` (5 intentos / 15 min por correo e IP).
-- En producción, cookies `Secure` y `SameSite=None`; el frontend y el backend están en dominios distintos.
+- Login limitado con `LoginRateLimiter` (5 intentos / 15 min por correo e IP); registro con `RegistrationRateLimiter`.
+- Las lecturas de IA tienen cuota diaria (`ReadingQuotaService`); la generación no retiene una conexión de base de datos.
+- En producción, `app.auth.secure=true` y `app.auth.same-site=None`; el frontend y el backend están en dominios distintos. El backend usa `server.forward-headers-strategy=framework` detrás del proxy.
+- Producción no devuelve stack traces (`spring.web.error.* = never`) y DevTools está desactivado.
+- PostgreSQL de desarrollo escucha solo en `127.0.0.1`; no publicar el motor ni la base en redes no confiables.
 
 ## Tests y CI
 
@@ -126,9 +137,9 @@ No poner lógica de negocio en controllers ni acceso a datos en services.
 - No mockear PostgreSQL en tests de integración; usar Testcontainers.
 - Antes de cerrar un cambio de frontend: `cd frontend && pnpm test && pnpm test:e2e`.
 - Playwright usa Chromium y WebKit; instalar con `pnpm exec playwright install chromium webkit`.
-- CI: `.github/workflows/backend-ci.yml`, job `backend-tests`.
+- CI: `.github/workflows/backend-ci.yml`, jobs `backend-tests`, `engine-tests` y `frontend-tests`.
 - El workflow corre en PRs hacia `main`; no corre al hacer merge.
-- `main` requiere PR y el check `backend-tests`; reviews requeridos: `0`.
+- `main` requiere PR y los checks `backend-tests`, `engine-tests` y `frontend-tests`; reviews requeridos: `0`.
 - No hacer force-push ni borrar `main`.
 - Rama de trabajo: `dev`.
 
@@ -147,5 +158,7 @@ No poner lógica de negocio en controllers ni acceso a datos en services.
 ## Pendientes
 
 1. F7: despliegue. Dockerfiles de backend y motor, build del frontend y variables de producción.
-2. Elegir proveedor antes de desplegar (Vercel solo para el frontend; backend y motor en Render/Railway/Fly o VPS).
-3. No desplegar ni crear recursos en la nube sin confirmación explícita.
+2. Elegir proveedor antes de desplegar (Vercel para el frontend; backend y motor en Render/Railway/Fly o VPS; PostgreSQL gestionado).
+3. Si el motor va en otro host: `ASTRO_ENGINE_HOST=0.0.0.0` y `ASTRO_ENGINE_TOKEN`; mantenerlo en red privada.
+4. No desplegar ni crear recursos en la nube sin confirmación explícita.
+5. Hardening opcional post-MVP: verificación de correo, recuperación de contraseña, MFA, borrado/retención de datos y pinning de CI.

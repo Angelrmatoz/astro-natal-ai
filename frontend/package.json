@@ -5,12 +5,13 @@
   "packageManager": "pnpm@12.16.1",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "node scripts/dev.mjs",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "test": "jest",
     "test:watch": "jest --watch",
     "test:e2e": "playwright test",
+    "test:live": "node scripts/live-flow.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

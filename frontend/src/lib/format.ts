@@ -23,3 +23,19 @@ export function formatDate(value: string) {
 export function formatTime(value: string | null) {
   return value ? value.slice(0, 5) : 'hora desconocida'
 }
+
+export function formatClockTime(value: Date, timeZone?: string | null) {
+  const options: Intl.DateTimeFormatOptions = {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }
+  if (timeZone) {
+    try {
+      return value.toLocaleTimeString('es', { ...options, timeZone })
+    } catch {
+      // Zona IANA inválida o no soportada: se usa la zona local del navegador.
+    }
+  }
+  return value.toLocaleTimeString('es', options)
+}

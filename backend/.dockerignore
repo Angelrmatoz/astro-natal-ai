@@ -1,0 +1,8 @@
+target
+.git
+.env
+.env.*
+!.env.example
+*.log
+HELP.md
+docker-compose.db.yml

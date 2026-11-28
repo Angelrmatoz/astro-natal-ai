@@ -107,6 +107,18 @@ O con el wrapper:
 
 También puedes ejecutar `BackendApplication` desde IntelliJ con perfil `dev` y las variables de entorno configuradas.
 
+## Docker
+
+La imagen usa Maven y JDK solo en la etapa de build. El runtime es un JRE Alpine con usuario no-root:
+
+```powershell
+docker build -t astro-natal-ai-backend:prod backend
+```
+
+El contenedor arranca con perfil `prod`, límite de heap al 50% de la memoria disponible, `SerialGC` y metaspace/code cache acotados. Con `--memory=1g` consume aproximadamente 270 MB en reposo. Construí la imagen en tu máquina o en CI; no en la instancia de 1 GB.
+
+En Oracle Cloud, pasá las variables por `--env-file` o por el gestor de secretos del servidor y apuntá `ASTRO_ENGINE_URL` al motor. Si el motor corre en otro contenedor, usá su nombre de servicio; si corre en el host, `host.docker.internal` o la IP privada.
+
 ## Tests
 
 ```powershell
@@ -117,7 +129,7 @@ También puedes ejecutar `BackendApplication` desde IntelliJ con perfil `dev` y 
 - Integración: `@SpringBootTest` + `MockMvc` + PostgreSQL con Testcontainers.
 - El contexto de integración usa el perfil `dev` y propiedades exclusivas de test.
 - Docker Desktop debe estar corriendo para Testcontainers.
-- Cobertura actual: **136 tests**, 0 fallos. Incluye cuota concurrente, cookies de producción, ausencia de stack traces, límites de login/registro y el bind loopback del motor.
+- Cobertura actual: **116 tests**, 0 fallos. Incluye cuota concurrente, cookies de producción, ausencia de stack traces, límites de login/registro y el bind loopback del motor.
 
 ## Endpoints
 

@@ -1,0 +1,37 @@
+name: astro-natal-ai
+
+services:
+  engine:
+    image: ghcr.io/${GHCR_OWNER:-angelrmatoz}/astro-natal-ai-engine:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      ASTRO_ENGINE_HOST: 0.0.0.0
+      ASTRO_ENGINE_TOKEN: ${ASTRO_ENGINE_TOKEN}
+    expose:
+      - "3001"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3001/health"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+
+  backend:
+    image: ghcr.io/${GHCR_OWNER:-angelrmatoz}/astro-natal-ai-backend:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      engine:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      ASTRO_ENGINE_URL: http://engine:3001
+      ASTRO_ENGINE_TOKEN: ${ASTRO_ENGINE_TOKEN}
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/actuator/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 90s
+      retries: 3

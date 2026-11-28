@@ -52,6 +52,13 @@ Vite solo expone variables con prefijo `VITE_`. No pongas secretos en variables 
 - Logout llama a `POST /api/auth/logout`, que revoca la sesión en el servidor.
 - Contraseñas de mínimo 12 caracteres.
 
+## Lecturas en segundo plano
+
+- `readings/readingJobs.ts` deduplica el `POST /api/readings` por carta y periodo y mantiene el job en memoria aunque el componente se desmonte.
+- `useReading` guarda un marcador en `sessionStorage`. Si el usuario cambia de ruta, de pestaña o recarga, al volver consulta `/api/readings/current` cada 3 s hasta recuperar la lectura guardada.
+- El POST no se aborta al salir de la página. El backend termina la generación y la persiste; `ReadingGenerationGate` evita llamadas duplicadas a la IA.
+- El polling se detiene a los 5 minutos y muestra un error accionable si la lectura no aparece.
+
 ## Scripts
 
 ```powershell
@@ -66,9 +73,9 @@ pnpm test:live # flujo real contra backend, motor y PostgreSQL locales
 
 ## Pruebas
 
-- **Unitarias** (`pnpm test`): Jest con transform de SWC sobre jsdom. **14 tests**; cubren formato de posiciones y hora, guard de sesión, login con error y formulario de nacimiento.
-- **E2E** (`pnpm test:e2e`): Playwright con Chromium y WebKit. **24 tests** (23 pasan y uno solo en Chromium por `scrollbar-color`); interceptan `/api/**`, así que no necesitan backend ni base de datos. Incluyen la cabecera CSRF en la generación de lectura, la persistencia de la lectura natal al volver a la carta, la navegación móvil, las cabeceras de Vercel y el rewrite de rutas del SPA.
-- **Flujo real** (`pnpm test:live`): Playwright con Chromium y WebKit contra el backend en `8080`, el motor en `3001` y PostgreSQL local. Registra una cuenta con datos reales, calcula la carta, cierra sesión y vuelve a entrar. Crea usuarios `live-e2e-*@example.com`; bórralos después en desarrollo.
+- **Unitarias** (`pnpm test`): Jest con transform de SWC sobre jsdom. **16 tests**; cubren formato de posiciones y hora, guard de sesión, login con error, formulario de nacimiento y reutilización de jobs de lectura.
+- **E2E** (`pnpm test:e2e`): Playwright con Chromium y WebKit. **26 tests** (25 pasan y uno solo en Chromium por `scrollbar-color`); interceptan `/api/**`, así que no necesitan backend ni base de datos. Incluyen la cabecera CSRF en la generación de lectura, la persistencia de la lectura natal al volver a la carta, la generación que continúa al cambiar de ruta, la navegación móvil, las cabeceras de Vercel y el rewrite de rutas del SPA.
+- **Flujo real** (`pnpm test:live`): Playwright con Chromium y WebKit contra el backend en `8080`, el motor en `3001` y PostgreSQL local. Registra una cuenta con datos reales, calcula la carta, cierra sesión y vuelve a entrar. Crea usuarios `live-e2e-*`; bórralos después en desarrollo.
 - La primera vez, instala los navegadores:
 
 ```powershell
@@ -92,6 +99,7 @@ frontend/
 │   ├── forms/        utilidades de formularios y validación
 │   ├── lib/          formato de fechas, horas y posiciones
 │   ├── pages/        login, registro, onboarding, carta, tránsitos, lecturas y perfil
+│   ├── readings/     job compartido y polling de lecturas IA
 │   ├── App.tsx
 │   ├── main.tsx
 │   └── index.css
@@ -120,6 +128,7 @@ F1–F6 completados: rutas y guard de sesión, registro con datos de nacimiento,
 - Desplegado en Vercel con auto-deploy desde `main`.
 - `VITE_API_URL` se configura en el proyecto de Vercel para Production y Preview.
 - `CORS_ALLOWED_ORIGINS` del backend debe contener el origen exacto del frontend.
+- Las lecturas de IA se generan en segundo plano y se recuperan con polling; no se reinician al cambiar de ruta o pestaña.
 - `vercel.json` define el rewrite del SPA, CSP, `X-Frame-Options`, HSTS, `Referrer-Policy` y `nosniff`.
 
 El frontend consume la API del backend en `/api`; los contratos están estables desde F1.

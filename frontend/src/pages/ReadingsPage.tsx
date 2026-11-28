@@ -1,11 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
-import { generateReading, getCurrentReading } from '../api/astro'
-import { ApiError } from '../api/client'
 import type { ChartResponse, ReadingResponse } from '../api/types'
-import { useAuth } from '../auth/useAuth'
 import { useMyChart } from '../chart/useMyChart'
 import { formatDate } from '../lib/format'
+import { useReading } from '../readings/useReading'
 
 type Period = 'day' | 'week' | 'month'
 
@@ -15,13 +13,6 @@ const PERIODS: { value: Period; label: string; phrase: string }[] = [
   { value: 'month', label: 'Mes', phrase: 'del mes' },
 ]
 
-function readingMessage(cause: unknown) {
-  if (cause instanceof ApiError && cause.status === 503) {
-    return 'La IA no está disponible ahora. Intenta de nuevo en unos minutos.'
-  }
-  return cause instanceof Error ? cause.message : 'No se pudo generar la lectura.'
-}
-
 function nextAvailableDate(reading: ReadingResponse) {
   const next = new Date(`${reading.rangoFin}T00:00:00Z`)
   next.setUTCDate(next.getUTCDate() + 1)
@@ -29,59 +20,10 @@ function nextAvailableDate(reading: ReadingResponse) {
 }
 
 function ReadingsDetail({ chart }: { chart: ChartResponse }) {
-  const { session } = useAuth()
   const [period, setPeriod] = useState<Period>('day')
-  const [reading, setReading] = useState<ReadingResponse | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [checking, setChecking] = useState(true)
-  const [pending, setPending] = useState(false)
+  const { reading, checking, pending, error, generate } = useReading(chart.id, period)
 
   const phrase = PERIODS.find((option) => option.value === period)?.phrase ?? 'del día'
-
-  useEffect(() => {
-    const controller = new AbortController()
-
-    getCurrentReading(chart.id, period, controller.signal)
-      .then((current) => setReading(current))
-      .catch((cause: unknown) => {
-        if (controller.signal.aborted) {
-          return
-        }
-        if (cause instanceof ApiError && cause.status === 404) {
-          return
-        }
-        setError(readingMessage(cause))
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setChecking(false)
-        }
-      })
-
-    return () => controller.abort()
-  }, [chart.id, period])
-
-  function selectPeriod(next: Period) {
-    setPeriod(next)
-    setReading(null)
-    setError(null)
-    setChecking(true)
-  }
-
-  async function handleGenerate() {
-    if (!session) {
-      return
-    }
-    setError(null)
-    setPending(true)
-    try {
-      setReading(await generateReading(chart.id, period))
-    } catch (cause) {
-      setError(readingMessage(cause))
-    } finally {
-      setPending(false)
-    }
-  }
 
   return (
     <div className="stack">
@@ -105,7 +47,7 @@ function ReadingsDetail({ chart }: { chart: ChartResponse }) {
             type="button"
             className="segmented__option"
             aria-pressed={period === option.value}
-            onClick={() => selectPeriod(option.value)}
+            onClick={() => setPeriod(option.value)}
           >
             {option.label}
           </button>
@@ -133,6 +75,13 @@ function ReadingsDetail({ chart }: { chart: ChartResponse }) {
         </>
       ) : null}
 
+      {pending ? (
+        <p className="notice">
+          La lectura se está generando en segundo plano. Puedes cambiar de pestaña o salir de esta
+          página; al volver, seguirá aquí.
+        </p>
+      ) : null}
+
       {error ? (
         <p className="alert" role="alert">
           {error}
@@ -141,7 +90,7 @@ function ReadingsDetail({ chart }: { chart: ChartResponse }) {
 
       <div className="reading__actions">
         {!reading && !checking ? (
-          <button type="button" className="button" onClick={handleGenerate} disabled={pending}>
+          <button type="button" className="button" onClick={generate} disabled={pending}>
             {pending ? 'Generando… puede tardar unos minutos' : `Generar lectura ${phrase}`}
           </button>
         ) : null}

@@ -169,7 +169,7 @@ Con el backend arriba:
 ```powershell
 curl.exe -s http://localhost:8080/actuator/health/liveness
 
-$body = '{"email":"smoke@example.com","password":"secret12345678","nombre":"Smoke"}'
+$body = '{"email":"<correo>","password":"secret12345678","nombre":"Smoke"}'
 $register = curl.exe -s -X POST http://localhost:8080/api/auth/register -H "Content-Type: application/json" -d $body
 $token = (ConvertFrom-Json $register).token
 
@@ -188,5 +188,7 @@ curl.exe -s http://localhost:8080/api/charts/me -H "Authorization: Bearer $token
 - Seguridad: cookies HttpOnly, CSRF de doble envío, revocación de sesiones y cuota de IA. Migración `V6` aplicada.
 - `astro-engine` implementado y verificado contra JPL Horizons con error menor a `0.01°`.
 - Lectura integral de carta (`type: natal`) con Gemma 4; modelo principal `gemma-4-31b-it` y cadena de fallbacks `gemma-4-26b-a4b-it`, `gemini-flash-lite-latest`, `gemini-3.1-flash-lite`. El cliente usa la API `v1beta` porque el alias `gemini-flash-lite-latest` no existe en `v1`.
+- La generación es idempotente por carta, tipo y rango: `ReadingGenerationGate` deduplica llamadas concurrentes y el resultado se guarda antes de responder. Si el navegador se desconecta, la generación puede completarse y recuperarse con `/api/readings/current`.
+- Gemma puede responder `504`; la cadena de fallbacks tiene un presupuesto total de 240 s y devuelve `503` si todos fallan.
 - Los tests mockean motor e IA; el flujo real se valida con Postgres, motor y clave de Google arriba.
 - Mientras `astro-engine` no esté arriba, `/actuator/health` puede reportar `DOWN`; `/actuator/health/liveness` sigue disponible.

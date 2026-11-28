@@ -1,72 +1,16 @@
-import { useEffect, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
-import { generateReading, getCurrentReading } from '../api/astro'
-import { ApiError } from '../api/client'
-import type { ChartResponse, ReadingResponse } from '../api/types'
-import { useAuth } from '../auth/useAuth'
+import type { ChartResponse } from '../api/types'
 import { useMyChart } from '../chart/useMyChart'
 import { PlanetTable } from '../components/PlanetTable'
 import { formatDate, formatPosition, formatTime } from '../lib/format'
-
-function readingMessage(cause: unknown) {
-  if (cause instanceof ApiError && cause.status === 503) {
-    return 'El servicio de IA no está disponible ahora. Intenta de nuevo en unos minutos.'
-  }
-  return cause instanceof Error ? cause.message : 'No se pudo generar la lectura.'
-}
+import { useReading } from '../readings/useReading'
 
 function ChartDetail({ chart }: { chart: ChartResponse }) {
-  const { session } = useAuth()
   const { datosCarta } = chart
-  const [reading, setReading] = useState<ReadingResponse | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [checking, setChecking] = useState(true)
-  const [pending, setPending] = useState(false)
+  const { reading, checking, pending, error, generate } = useReading(chart.id, 'natal')
 
   const sun = datosCarta.planets.find((planet) => planet.name === 'Sol') ?? null
   const moon = datosCarta.planets.find((planet) => planet.name === 'Luna') ?? null
-
-  useEffect(() => {
-    const controller = new AbortController()
-
-    getCurrentReading(chart.id, 'natal', controller.signal)
-      .then((current) => {
-        if (!controller.signal.aborted) {
-          setReading(current)
-        }
-      })
-      .catch((cause: unknown) => {
-        if (controller.signal.aborted) {
-          return
-        }
-        if (cause instanceof ApiError && cause.status === 404) {
-          return
-        }
-        setError(readingMessage(cause))
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setChecking(false)
-        }
-      })
-
-    return () => controller.abort()
-  }, [chart.id, chart.fechaNac])
-
-  async function handleReading() {
-    if (!session) {
-      return
-    }
-    setError(null)
-    setPending(true)
-    try {
-      setReading(await generateReading(chart.id, 'natal'))
-    } catch (cause) {
-      setError(readingMessage(cause))
-    } finally {
-      setPending(false)
-    }
-  }
 
   return (
     <div className="stack">
@@ -181,6 +125,13 @@ function ChartDetail({ chart }: { chart: ChartResponse }) {
           </p>
         )}
 
+        {pending ? (
+          <p className="notice">
+            La lectura se está generando en segundo plano. Puedes cambiar de pestaña o salir de esta
+            página; al volver, seguirá aquí.
+          </p>
+        ) : null}
+
         {error ? (
           <p className="alert" role="alert">
             {error}
@@ -189,7 +140,7 @@ function ChartDetail({ chart }: { chart: ChartResponse }) {
 
         <div className="reading__actions">
           {!reading && !checking ? (
-            <button type="button" className="button" onClick={handleReading} disabled={pending}>
+            <button type="button" className="button" onClick={generate} disabled={pending}>
               {pending ? 'Analizando…' : 'Analizar mi carta'}
             </button>
           ) : null}

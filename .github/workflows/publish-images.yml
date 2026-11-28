@@ -59,3 +59,22 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+
+  deploy:
+    name: deploy-oracle
+    needs: publish
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy to Oracle
+        env:
+          SSH_KEY: ${{ secrets.ORACLE_SSH_KEY }}
+          ORACLE_HOST: ${{ secrets.ORACLE_HOST }}
+          ORACLE_USER: ${{ secrets.ORACLE_USER }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/oracle
+          chmod 600 ~/.ssh/oracle
+          ssh -i ~/.ssh/oracle -o StrictHostKeyChecking=accept-new \
+            "$ORACLE_USER@$ORACLE_HOST" \
+            'cd /opt/astro-natal-ai && sudo docker compose pull backend engine && sudo docker compose up -d backend engine && curl -fsS http://127.0.0.1:8080/actuator/health'

@@ -87,4 +87,4 @@ jobs:
             "$ORACLE_USER@$ORACLE_HOST" \
             'cd /opt/astro-natal-ai && \
              sudo timeout -k 30 600 docker compose pull --quiet backend engine && \
-             sudo timeout -k 15 300 docker compose up -d --wait --wait-timeout 180 backend engine'
+             sudo timeout -k 30 420 docker compose up -d --wait --wait-timeout 300 backend engine'

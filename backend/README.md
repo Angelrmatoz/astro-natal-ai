@@ -68,8 +68,11 @@ Los valores reales vienen de:
 | `ASTRO_ENGINE_TOKEN` | Token compartido con el motor; obligatorio si no es loopback |
 | `GOOGLE_AI_API_KEY` | API key de Google AI Studio |
 | `GOOGLE_AI_MODEL` | Modelo principal: `gemma-4-31b-it` |
-| `GOOGLE_AI_FALLBACK_MODEL` | Fallback: `gemma-4-26b-a4b-it` |
-| `GOOGLE_AI_TIMEOUT_SECONDS` | Timeout de la llamada a IA, en segundos (300) |
+| `GOOGLE_AI_FALLBACK_MODEL` | Fallback 1: `gemma-4-26b-a4b-it` |
+| `GOOGLE_AI_FALLBACK_MODEL_2` | Fallback 2: `gemini-flash-lite-latest` |
+| `GOOGLE_AI_FALLBACK_MODEL_3` | Fallback 3: `gemini-3.1-flash-lite` |
+| `GOOGLE_AI_TIMEOUT_SECONDS` | Timeout por modelo, en segundos (100) |
+| `GOOGLE_AI_TOTAL_TIMEOUT_SECONDS` | Presupuesto total de la cadena de IA, en segundos (240) |
 | `AI_DAILY_LIMIT` | Lecturas de IA por usuario y día (10) |
 | `AUTH_REGISTRATION_LIMIT` | Registros por IP y hora (20) |
 | `CORS_ALLOWED_ORIGINS` | Origen permitido del frontend |
@@ -82,7 +85,7 @@ Los valores reales vienen de:
 docker compose -f docker-compose.db.yml up -d
 ```
 
-Flyway aplica las migraciones al arrancar. Para desarrollo, el perfil `dev` se activa con:
+Flyway aplica las migraciones `V1`–`V5` al arrancar (incluye `reading_usage` para la cuota diaria). Para desarrollo, el perfil `dev` se activa con:
 
 ```powershell
 $env:SPRING_PROFILES_ACTIVE = "dev"
@@ -114,6 +117,7 @@ También puedes ejecutar `BackendApplication` desde IntelliJ con perfil `dev` y 
 - Integración: `@SpringBootTest` + `MockMvc` + PostgreSQL con Testcontainers.
 - El contexto de integración usa el perfil `dev` y propiedades exclusivas de test.
 - Docker Desktop debe estar corriendo para Testcontainers.
+- Cobertura actual: **136 tests**, 0 fallos. Incluye cuota concurrente, cookies de producción, ausencia de stack traces, límites de login/registro y el bind loopback del motor.
 
 ## Endpoints
 
@@ -150,7 +154,7 @@ Con el backend arriba:
 ```powershell
 curl.exe -s http://localhost:8080/actuator/health/liveness
 
-$body = '{"email":"smoke@example.com","password":"secret123","nombre":"Smoke"}'
+$body = '{"email":"smoke@example.com","password":"secret12345678","nombre":"Smoke"}'
 $register = curl.exe -s -X POST http://localhost:8080/api/auth/register -H "Content-Type: application/json" -d $body
 $token = (ConvertFrom-Json $register).token
 
@@ -164,7 +168,8 @@ curl.exe -s http://localhost:8080/api/charts/me -H "Authorization: Bearer $token
 ## Estado
 
 - Autenticación, carta natal, tránsitos, lecturas IA, CORS y health del engine implementados.
+- Seguridad: remediación cerrada; ver `SECURITY-REMEDIATION.md`. Migración `V5` aplicada.
 - `astro-engine` implementado y verificado contra JPL Horizons con error menor a `0.01°`.
-- Lectura integral de carta (`type: natal`) con Gemma 4; modelo principal `gemma-4-31b-it`, fallback `gemma-4-26b-a4b-it`.
+- Lectura integral de carta (`type: natal`) con Gemma 4; modelo principal `gemma-4-31b-it` y cadena de fallbacks `gemma-4-26b-a4b-it`, `gemini-flash-lite-latest`, `gemini-3.1-flash-lite`. El cliente usa la API `v1beta` porque el alias `gemini-flash-lite-latest` no existe en `v1`.
 - Los tests mockean motor e IA; el flujo real se valida con Postgres, motor y clave de Google arriba.
 - Mientras `astro-engine` no esté arriba, `/actuator/health` puede reportar `DOWN`; `/actuator/health/liveness` sigue disponible.

@@ -18,6 +18,14 @@ export function getMyChart(signal?: AbortSignal) {
   return apiRequest<ChartResponse>('/api/charts/me', { signal })
 }
 
+export function getChartDraft(signal?: AbortSignal) {
+  return apiRequest<ChartResponse>('/api/charts/draft', { signal })
+}
+
+export function calculateChart() {
+  return apiRequest<ChartResponse>('/api/charts/calculate', { method: 'POST' })
+}
+
 export function generateReading(chartId: string, type: 'natal' | 'day' | 'week' | 'month') {
   return apiRequest<ReadingResponse>('/api/readings', {
     method: 'POST',

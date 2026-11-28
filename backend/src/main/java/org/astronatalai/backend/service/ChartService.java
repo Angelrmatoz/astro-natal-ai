@@ -19,7 +19,9 @@ import org.astronatalai.backend.repository.BirthChartRepository;
 import org.astronatalai.backend.repository.UserRepository;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.JsonNodeFactory;
 
 @Service
 @RequiredArgsConstructor
@@ -66,12 +68,72 @@ public class ChartService {
                 location.longitud(),
                 location.timezone(),
                 datosCarta);
+        chart.markCalculated(datosCarta);
 
         return ChartResponse.from(birthChartRepository.saveAndFlush(chart));
     }
 
+    @Transactional
+    public void saveDraft(UUID userId, CreateChartRequest request) {
+        validateTime(request);
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new BadCredentialsException("Usuario no encontrado"));
+        Location location = resolveLocation(request);
+        if (user.getTimezone() == null || user.getTimezone().isBlank()) {
+            user.updateTimezone(location.timezone());
+            userRepository.save(user);
+        }
+
+        BirthChart chart = birthChartRepository.findByUserId(userId)
+                .orElseGet(() -> new BirthChart(user));
+        chart.update(
+                request.nombre() == null || request.nombre().isBlank()
+                        ? "Carta natal" : request.nombre().trim(),
+                request.fechaNac(),
+                request.horaNac(),
+                request.timeKnown(),
+                location.ciudad(),
+                location.latitud(),
+                location.longitud(),
+                location.timezone(),
+                JsonNodeFactory.instance.objectNode());
+        birthChartRepository.saveAndFlush(chart);
+    }
+
+    @Transactional
+    public ChartResponse calculate(UUID userId) {
+        BirthChart chart = getByUserId(userId);
+        if (chart.isCalculated()) {
+            return ChartResponse.from(chart);
+        }
+
+        NatalChartCommand command = new NatalChartCommand(
+                chart.getFechaNac(),
+                chart.getHoraNac(),
+                chart.isTimeKnown(),
+                chart.getLatitud(),
+                chart.getLongitud(),
+                chart.getTimezone());
+        JsonNode datosCarta = astroEngineClient.natalChart(command);
+        chart.markCalculated(datosCarta);
+        return ChartResponse.from(birthChartRepository.saveAndFlush(chart));
+    }
+
+    @Transactional(readOnly = true)
+    public ChartResponse draft(UUID userId) {
+        BirthChart chart = getByUserId(userId);
+        if (chart.isCalculated()) {
+            throw new ChartNotFoundException();
+        }
+        return ChartResponse.from(chart);
+    }
+
     public ChartResponse me(UUID userId) {
-        return ChartResponse.from(getByUserId(userId));
+        BirthChart chart = getByUserId(userId);
+        if (!chart.isCalculated()) {
+            throw new ChartNotFoundException();
+        }
+        return ChartResponse.from(chart);
     }
 
     public BirthChart getByUserId(UUID userId) {
@@ -101,10 +163,11 @@ public class ChartService {
                 throw new InvalidChartRequestException("timezone es obligatoria con coordenadas manuales");
             }
             validateTimezone(request.timezone());
-            String ciudad = request.ciudad() == null || request.ciudad().isBlank()
-                    ? "Coordenadas"
-                    : request.ciudad().trim();
-            return new Location(ciudad, request.latitud(), request.longitud(), request.timezone());
+            return new Location(
+                    sanitizeCity(request.ciudad()),
+                    request.latitud(),
+                    request.longitud(),
+                    request.timezone());
         }
 
         if (request.ciudad() == null || request.ciudad().isBlank()) {
@@ -113,7 +176,28 @@ public class ChartService {
 
         GeocodingResult geocoded = geocodingClient.geocode(request.ciudad().trim());
         validateTimezone(geocoded.timezone());
-        return new Location(geocoded.ciudad(), geocoded.latitud(), geocoded.longitud(), geocoded.timezone());
+        return new Location(
+                sanitizeCity(geocoded.ciudad()),
+                geocoded.latitud(),
+                geocoded.longitud(),
+                geocoded.timezone());
+    }
+
+    /**
+     * La ciudad es texto libre y termina dentro del prompt de la IA. Se limpian
+     * caracteres de control y se rechaza cualquier valor fuera del alfabeto esperado.
+     */
+    private static String sanitizeCity(String ciudad) {
+        if (ciudad == null || ciudad.isBlank()) {
+            return "Coordenadas";
+        }
+        String value = ciudad.replaceAll("\\p{Cntrl}", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
+        if (value.length() > 160) {
+            value = value.substring(0, 160);
+        }
+        return value.matches("[\\p{L}\\p{M}\\p{N} .,'’()&/+\\-]+") ? value : "Coordenadas";
     }
 
     private static void validateTimezone(String timezone) {

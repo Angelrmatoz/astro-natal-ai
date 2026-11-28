@@ -101,6 +101,8 @@ public class ReadingService {
                                 chart.getId(), type.value(), range.start())
                         .map(ReadingResponse::from)
                         .orElseThrow(() -> exception);
+                // Otra instancia guardo primero: esta peticion no debe cobrar cuota.
+                readingQuotaService.refund(userId, today);
                 completed = true;
                 return response;
             }

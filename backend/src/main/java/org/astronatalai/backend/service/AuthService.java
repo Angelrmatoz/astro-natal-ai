@@ -30,6 +30,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final LoginRateLimiter loginRateLimiter;
     private final RegistrationRateLimiter registrationRateLimiter;
+    private final ChartService chartService;
 
     @Transactional
     public AuthResponse register(RegisterRequest request, String clientKey) {
@@ -44,6 +45,9 @@ public class AuthService {
             user = userRepository.saveAndFlush(user);
         } catch (DataIntegrityViolationException ex) {
             throw new EmailAlreadyUsedException(email, ex);
+        }
+        if (request.birthData() != null) {
+            chartService.saveDraft(user.getId(), request.birthData());
         }
         return responseFor(user);
     }

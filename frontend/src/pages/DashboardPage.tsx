@@ -1,10 +1,45 @@
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { calculateChart, getChartDraft } from '../api/astro'
+import type { ChartResponse } from '../api/types'
 import { useAuth } from '../auth/useAuth'
 import { useMyChart } from '../chart/useMyChart'
 
 export function DashboardPage() {
   const { session } = useAuth()
   const { chart, status, error } = useMyChart()
+  const navigate = useNavigate()
+  const [draft, setDraft] = useState<ChartResponse | null>(null)
+  const [calculating, setCalculating] = useState(false)
+  const [calcError, setCalcError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (status !== 'missing') {
+      return
+    }
+    const controller = new AbortController()
+    getChartDraft(controller.signal)
+      .then(setDraft)
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setDraft(null)
+        }
+      })
+    return () => controller.abort()
+  }, [status])
+
+  async function handleCalculate() {
+    setCalcError(null)
+    setCalculating(true)
+    try {
+      await calculateChart()
+      navigate('/chart', { replace: true })
+    } catch (cause) {
+      setCalcError(cause instanceof Error ? cause.message : 'No se pudo calcular tu carta')
+    } finally {
+      setCalculating(false)
+    }
+  }
 
   return (
     <div className="stack">
@@ -16,6 +51,8 @@ export function DashboardPage() {
           <p className="lede">
             Tu carta está calculada para el {chart.fechaNac} en {chart.ciudad}.
           </p>
+        ) : draft ? (
+          <p className="lede">Tus datos están guardados. Calcula tu carta cuando quieras.</p>
         ) : (
           <p className="lede">
             Falta el dato que abre todo: la fecha, la hora y el lugar en que naciste.
@@ -34,12 +71,22 @@ export function DashboardPage() {
           <Link className="button" to="/chart">
             Ver mi carta natal
           </Link>
+        ) : draft ? (
+          <button className="button" type="button" disabled={calculating} onClick={handleCalculate}>
+            {calculating ? 'Calculando…' : 'Calcular mi carta'}
+          </button>
         ) : (
           <Link className="button" to="/onboarding">
             Completar mis datos de nacimiento
           </Link>
         )}
       </div>
+
+      {calcError ? (
+        <p className="alert" role="alert">
+          {calcError}
+        </p>
+      ) : null}
 
       <section aria-labelledby="journey-title">
         <h2 id="journey-title" className="section-title">

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { UNAUTHORIZED_EVENT, apiRequest, setCsrfToken } from '../api/client'
-import type { AuthResponse, CsrfResponse, SessionUser } from '../api/types'
+import type { AuthResponse, ChartRequest, CsrfResponse, SessionUser } from '../api/types'
 import { AuthContext } from './context'
 import { clearSession, loadSession, saveSession } from './session'
 import type { Session } from './session'
@@ -44,6 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setSession(next)
         }
       } catch {
+        void apiRequest('/api/auth/logout', { method: 'POST' }).catch(() => undefined)
         if (!cancelled) {
           clearSession()
           setSession(null)
@@ -83,11 +84,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const register = useCallback(
-    async (nombre: string, email: string, password: string) => {
+    async (nombre: string, email: string, password: string, birthData?: ChartRequest) => {
       return apply(
         await apiRequest<AuthResponse>('/api/auth/register', {
           method: 'POST',
-          body: { nombre, email, password },
+          body: { nombre, email, password, ...(birthData ? { birthData } : {}) },
         }),
       )
     },

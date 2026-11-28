@@ -60,6 +60,9 @@ public class BirthChart {
     @Column(name = "datos_carta", nullable = false, columnDefinition = "jsonb")
     private JsonNode datosCarta;
 
+    @Column(nullable = false)
+    private boolean calculated;
+
     @CreationTimestamp
     @Column(name = "creado_en", nullable = false, updatable = false)
     private Instant creadoEn;
@@ -86,5 +89,10 @@ public class BirthChart {
         this.longitud = longitud;
         this.timezone = timezone;
         this.datosCarta = datosCarta;
+    }
+
+    public void markCalculated(JsonNode datosCarta) {
+        this.datosCarta = datosCarta;
+        this.calculated = true;
     }
 }

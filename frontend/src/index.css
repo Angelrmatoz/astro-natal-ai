@@ -26,6 +26,8 @@
   --danger: #f2a9a1;
   --danger-line: #6b2b28;
   --danger-bg: #2a1513;
+  --scrollbar-thumb: var(--brass);
+  --scrollbar-track: var(--bg);
 
   --sans: system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --display: 'Instrument Serif', 'Iowan Old Style', Palatino, Georgia, serif;
@@ -35,7 +37,10 @@
   color: var(--text);
   background: var(--bg);
   caret-color: var(--brass);
-  scrollbar-color: var(--line-strong) transparent;
+  overscroll-behavior: none;
+  /* stable evita el salto; both-edges rompe el hit-test de checkboxes en WebKit. */
+  scrollbar-gutter: stable;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
   scrollbar-width: thin;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -54,6 +59,34 @@
     --danger: #9c2b20;
     --danger-line: #e0b4ae;
     --danger-bg: #fbe9e6;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --scrollbar-thumb: var(--text);
+    --scrollbar-track: var(--bg);
+  }
+}
+
+@supports not (scrollbar-color: auto) {
+  :root {
+    scrollbar-width: auto;
+  }
+
+  :root::-webkit-scrollbar {
+    inline-size: 10px;
+    block-size: 10px;
+  }
+
+  :root::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+
+  :root::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border: 2px solid var(--scrollbar-track);
+    border-radius: 999px;
   }
 }
 
@@ -88,16 +121,6 @@ a {
 ::selection {
   background: var(--brass);
   color: var(--brass-ink);
-}
-
-::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-
-::-webkit-scrollbar-thumb {
-  background: var(--line-strong);
-  border-radius: 999px;
 }
 
 :focus-visible {
@@ -390,6 +413,74 @@ a {
   border-bottom: 1px solid var(--line);
 }
 
+.topbar__menu-button {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.topbar__menu-button:hover {
+  border-color: var(--brass);
+  color: var(--brass);
+}
+
+.topbar__menu-icon {
+  inline-size: 1.2rem;
+  block-size: 1.2rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.6;
+}
+
+.topbar__mobile {
+  display: none;
+}
+
+.topbar__mobile[data-open='true'] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  order: 4;
+  inline-size: 100%;
+  padding-block-start: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.topnav.topnav--mobile {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  inline-size: 100%;
+}
+
+.topnav.topnav--mobile .topnav__link {
+  padding-block: 0.7rem;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+}
+
+.topbar__mobile-session {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: 0.9rem;
+}
+
+.topbar__mobile-session .topbar__profile {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
 .topbar__session {
   display: flex;
   align-items: center;
@@ -463,6 +554,26 @@ a {
   text-transform: uppercase;
   color: var(--muted);
   margin-bottom: 0.75rem;
+}
+
+.section-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.section-heading .section-title {
+  margin-bottom: 0;
+}
+
+.section-meta {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
 }
 
 .journey {
@@ -646,7 +757,8 @@ a {
   margin-bottom: 1.1rem;
 }
 
-.reading__actions {
+.reading__actions,
+.form__actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -766,10 +878,12 @@ a {
     gap: 0.75rem;
   }
 
-  .topnav {
-    order: 3;
-    width: 100%;
-    gap: 1rem;
+  .topbar__desktop {
+    display: none;
+  }
+
+  .topbar__menu-button {
+    display: inline-flex;
   }
 }
 
@@ -787,5 +901,10 @@ a {
     grid-column: 1;
     grid-row: auto;
     padding-top: 0.35rem;
+  }
+
+  .section-heading {
+    flex-wrap: wrap;
+    gap: 0.25rem;
   }
 }

@@ -24,6 +24,7 @@ astro-engine/node_modules/
 
 # Herramientas locales
 .codegraph/
+.gemini/
 
 # Sistema
 Thumbs.db

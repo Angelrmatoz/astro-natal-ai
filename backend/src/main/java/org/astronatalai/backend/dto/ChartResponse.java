@@ -18,6 +18,7 @@ public record ChartResponse(
         double longitud,
         String timezone,
         JsonNode datosCarta,
+        boolean calculated,
         Instant creadoEn) {
 
     public static ChartResponse from(BirthChart chart) {
@@ -32,6 +33,7 @@ public record ChartResponse(
                 chart.getLongitud(),
                 chart.getTimezone(),
                 chart.getDatosCarta(),
+                chart.isCalculated(),
                 chart.getCreadoEn());
     }
 }

@@ -34,6 +34,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -227,6 +228,32 @@ class ReadingServiceTest {
         assertThat(response.id()).isEqualTo(existing.getId());
         assertThat(response.contenidoTexto()).isEqualTo("lectura guardada");
         verifyNoInteractions(astroEngineClient, gemmaClient, promptBuilder, readingQuotaService);
+    }
+
+    @Test
+    void refundsQuotaWhenAnotherInstanceSavedTheReadingFirst() {
+        when(chart.getId()).thenReturn(CHART_ID);
+        when(chart.getDatosCarta()).thenReturn(chartData);
+        when(birthChartRepository.findByIdAndUser_Id(CHART_ID, USER_ID))
+                .thenReturn(Optional.of(chart));
+        Reading existing = new Reading(
+                chart, "day", TODAY, TODAY, transitData, "lectura guardada", "gemma-4-31b-it");
+        when(readingRepository.findByChartIdAndTipoAndRangoInicio(
+                CHART_ID, "day", TODAY))
+                .thenReturn(Optional.empty(), Optional.empty(), Optional.of(existing));
+        when(astroEngineClient.transits(chartData, TODAY)).thenReturn(transitData);
+        when(promptBuilder.build(eq(chart), eq(transitData), eq(ReadingType.DAY), any()))
+                .thenReturn("prompt");
+        when(gemmaClient.generate("prompt"))
+                .thenReturn(new GemmaClient.GeneratedText("lectura", "gemma-4-31b-it"));
+        when(readingRepository.saveAndFlush(any(Reading.class)))
+                .thenThrow(new DataIntegrityViolationException("duplicate"));
+
+        ReadingResponse response = readingService.generate(
+                USER_ID, new CreateReadingRequest(CHART_ID, "day"));
+
+        assertThat(response.id()).isEqualTo(existing.getId());
+        verify(readingQuotaService).refund(USER_ID, TODAY);
     }
 
     @Test

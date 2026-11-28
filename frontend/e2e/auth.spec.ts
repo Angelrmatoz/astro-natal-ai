@@ -30,6 +30,13 @@ test('logs in and lands on the dashboard', async ({ page }) => {
       body: JSON.stringify({ title: 'Carta no encontrada', status: 404 }),
     }),
   )
+  await page.route('**/api/charts/draft', (route) =>
+    route.fulfill({
+      status: 404,
+      contentType: 'application/json',
+      body: JSON.stringify({ title: 'Borrador no encontrado', status: 404 }),
+    }),
+  )
 
   await page.goto('/login')
   await page.getByLabel('Correo').fill('ana@example.com')

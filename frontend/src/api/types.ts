@@ -63,6 +63,7 @@ export type ChartResponse = {
   longitud: number
   timezone: string
   datosCarta: EngineChart
+  calculated: boolean
   creadoEn: string
 }
 

@@ -8,8 +8,10 @@ import org.astronatalai.backend.dto.ReadingResponse;
 import org.springframework.stereotype.Component;
 
 /**
- * Evita que dos peticiones identicas llamen a la IA a la vez. La primera
- * calcula; las demas esperan el mismo resultado. La clave se libera al terminar.
+ * Evita que dos peticiones identicas llamen a la IA a la vez dentro de esta JVM.
+ * La primera calcula; las demas esperan el mismo resultado. La clave se libera
+ * al terminar. Con varias instancias la restriccion unica de readings es la
+ * garantia de no duplicar la fila, pero la llamada a la IA puede repetirse.
  */
 @Component
 public class ReadingGenerationGate {

@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface BirthChartRepository extends JpaRepository<BirthChart, UUID> {
 
+    @EntityGraph(attributePaths = "user")
     Optional<BirthChart> findByUserId(UUID userId);
 
     @EntityGraph(attributePaths = "user")

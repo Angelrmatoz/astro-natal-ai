@@ -67,7 +67,7 @@ pnpm test:live # flujo real contra backend, motor y PostgreSQL locales
 ## Pruebas
 
 - **Unitarias** (`pnpm test`): Jest con transform de SWC sobre jsdom. **14 tests**; cubren formato de posiciones y hora, guard de sesión, login con error y formulario de nacimiento.
-- **E2E** (`pnpm test:e2e`): Playwright con Chromium y WebKit. **22 tests** (uno solo en Chromium por `scrollbar-color`); interceptan `/api/**`, así que no necesitan backend ni base de datos. Incluyen la cabecera CSRF en la generación de lectura, la persistencia de la lectura natal al volver a la carta, la navegación móvil y la configuración de cabeceras de Vercel.
+- **E2E** (`pnpm test:e2e`): Playwright con Chromium y WebKit. **24 tests** (23 pasan y uno solo en Chromium por `scrollbar-color`); interceptan `/api/**`, así que no necesitan backend ni base de datos. Incluyen la cabecera CSRF en la generación de lectura, la persistencia de la lectura natal al volver a la carta, la navegación móvil, las cabeceras de Vercel y el rewrite de rutas del SPA.
 - **Flujo real** (`pnpm test:live`): Playwright con Chromium y WebKit contra el backend en `8080`, el motor en `3001` y PostgreSQL local. Registra una cuenta con datos reales, calcula la carta, cierra sesión y vuelve a entrar. Crea usuarios `live-e2e-*@example.com`; bórralos después en desarrollo.
 - La primera vez, instala los navegadores:
 
@@ -117,10 +117,20 @@ frontend/
 
 F1–F6 completados: rutas y guard de sesión, registro con datos de nacimiento, carta natal con lectura integral, tránsitos, lecturas diaria/semanal/mensual, perfil editable, navegación móvil, animaciones y pruebas unitarias/E2E.
 
-- Pendiente: despliegue del frontend en Vercel y configuración de `VITE_API_URL`/CORS.
-- `vercel.json` ya define CSP, `X-Frame-Options`, HSTS, `Referrer-Policy` y `nosniff`.
+- Desplegado en Vercel con auto-deploy desde `main`.
+- `VITE_API_URL` se configura en el proyecto de Vercel para Production y Preview.
+- `CORS_ALLOWED_ORIGINS` del backend debe contener el origen exacto del frontend.
+- `vercel.json` define el rewrite del SPA, CSP, `X-Frame-Options`, HSTS, `Referrer-Policy` y `nosniff`.
 
 El frontend consume la API del backend en `/api`; los contratos están estables desde F1.
+
+## Despliegue
+
+Vercel usa la carpeta `frontend` como Root Directory y ejecuta `pnpm build`. Cada push a `main` crea un deployment de producción; las ramas y PRs generan previews.
+
+- `VITE_API_URL` es una variable de build: cambiarla exige un nuevo deployment.
+- El rewrite `/(.*)` hacia `/index.html` permite entrar directo a rutas como `/perfil`.
+- Las previews usan la misma API, pero CORS solo autoriza el origen de producción; para probar login en una preview hay que agregar su origen exacto.
 
 ## Backend local
 

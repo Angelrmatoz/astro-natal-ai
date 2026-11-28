@@ -59,4 +59,4 @@ sudo nginx -t
 sudo systemctl reload nginx
 ```
 
-El backend queda escuchando solo en `127.0.0.1:8080`; Nginx publica únicamente `/api/` y `/actuator/health` por HTTPS.
+El backend queda escuchando solo en `127.0.0.1:8080`; Nginx publica únicamente `/api/` y `/actuator/health` por HTTPS. La plantilla sobrescribe `X-Forwarded-For` con `$remote_addr`: el backend usa esa cabecera para los límites por IP, así que no debe conservar valores enviados por el cliente.

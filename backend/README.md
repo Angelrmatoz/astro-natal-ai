@@ -43,7 +43,7 @@ src/main/java/org/astronatalai/backend/
 Los perfiles solo contienen lo que cambia entre entornos:
 
 - `application-dev.properties`: motor en `http://localhost:3001` y CORS hacia Vite (`http://localhost:5173`) como defaults; salud con detalle.
-- `application-prod.properties`: `PORT` de la plataforma, URL del motor y orígenes CORS obligatorios; salud sin detalle.
+- `application-prod.properties`: `PORT` de la plataforma, URL del motor obligatoria, CORS con default al frontend de Vercel y salud sin detalle.
 
 Los valores reales vienen de:
 
@@ -184,6 +184,7 @@ curl.exe -s http://localhost:8080/api/charts/me -H "Authorization: Bearer $token
 
 - Autenticación, carta natal, borradores, tránsitos, lecturas IA, CORS y health del engine implementados.
 - Imagen JVM multi-stage, GHCR privado y despliegue en Oracle; el perfil `prod` lee Supabase desde entorno.
+- CORS de producción apunta al frontend de Vercel; Nginx le pasa la IP real del cliente para los límites por IP.
 - Seguridad: cookies HttpOnly, CSRF de doble envío, revocación de sesiones y cuota de IA. Migración `V6` aplicada.
 - `astro-engine` implementado y verificado contra JPL Horizons con error menor a `0.01°`.
 - Lectura integral de carta (`type: natal`) con Gemma 4; modelo principal `gemma-4-31b-it` y cadena de fallbacks `gemma-4-26b-a4b-it`, `gemini-flash-lite-latest`, `gemini-3.1-flash-lite`. El cliente usa la API `v1beta` porque el alias `gemini-flash-lite-latest` no existe en `v1`.

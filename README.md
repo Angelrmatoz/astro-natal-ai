@@ -10,7 +10,7 @@ El proyecto se construye primero el backend, con contratos estables y tests, y d
 - `astro-engine`: sidecar de cálculo astrológico con `astronomy-engine`; posiciones verificadas contra JPL Horizons con error menor a `0.01°`.
 - Frontend: SPA con registro, onboarding, carta natal, tránsitos, lecturas, perfil, navegación móvil y transiciones entre rutas.
 - Despliegue: backend y motor containerizados, imágenes privadas en GHCR; backend en Oracle Cloud y PostgreSQL de producción en Supabase.
-- Pendiente: despliegue del frontend en Vercel.
+- Frontend desplegado en Vercel con auto-deploy desde `main`; el backend acepta su origen por CORS.
 
 ## Stack
 
@@ -150,7 +150,7 @@ pnpm test:e2e
 
 El backend usa JUnit 5, Mockito y Testcontainers. El motor valida sus posiciones contra fixtures de JPL Horizons con tolerancia de `0.01°`. El frontend usa Jest y React Testing Library para componentes, y Playwright con Chromium y WebKit para flujos.
 
-Estado actual: backend **116 tests**, motor **15 tests**, frontend **14 tests** y **22 E2E**.
+Estado actual: backend **116 tests**, motor **15 tests**, frontend **14 tests** y **24 E2E** (23 pasan y 1 se omite fuera de Chromium).
 
 ## Despliegue
 
@@ -159,7 +159,9 @@ Estado actual: backend **116 tests**, motor **15 tests**, frontend **14 tests** 
 - `.github/workflows/publish-images.yml` publica ambas imágenes privadas en GHCR al mergear a `main`.
 - El job de deploy actualiza los contenedores en Oracle y espera `/actuator/health`.
 - El backend usa el perfil `prod` y lee `PROD_DB_URL`, `PROD_DB_USERNAME` y `PROD_DB_PASSWORD`.
-- Nginx termina TLS y publica solo `/api/` y `/actuator/health`.
+- Nginx termina TLS y publica solo `/api/` y `/actuator/health`; sobrescribe `X-Forwarded-For` con la IP real del cliente.
+- El frontend se publica en Vercel desde la carpeta `frontend` del repositorio. Vercel construye y despliega en cada push a `main`; `VITE_API_URL` se define en el proyecto y `CORS_ALLOWED_ORIGINS` en el backend debe coincidir con el origen de producción.
+- `frontend/vercel.json` reescribe las rutas del SPA a `index.html` y define las cabeceras de seguridad.
 - La configuración de referencia está en `deploy/oracle/README.md`.
 
 Las credenciales, dominios, IPs y claves se configuran fuera del repositorio.
@@ -190,6 +192,7 @@ Las credenciales, dominios, IPs y claves se configuran fuera del repositorio.
 - `main` está protegida: requiere PR y los checks `backend-tests`, `engine-tests` y `frontend-tests`.
 - `backend-ci.yml` corre en pull requests hacia `main`.
 - `publish-images.yml` corre al mergear a `main`: publica GHCR privado y despliega en Oracle.
+- Vercel despliega el frontend de forma independiente al mergear a `main`, sin consumir minutos de GitHub Actions.
 - También se puede ejecutar manualmente con `workflow_dispatch`.
 - Reviews requeridos: `0`.
 - No se permiten force-push ni borrado de `main`.
@@ -205,5 +208,6 @@ Las credenciales, dominios, IPs y claves se configuran fuera del repositorio.
 - `POST /api/auth/logout` revoca la sesión en base de datos; un token revocado devuelve 401.
 - Login limitado a 5 intentos por correo e IP cada 15 minutos; registro limitado por IP y lecturas de IA con cuota diaria.
 - En producción, el perfil `prod` fuerza cookies `Secure` y `SameSite=None`; el HTTPS lo aporta Nginx.
+- Con frontend y API en dominios distintos, Safari/iOS puede bloquear la cookie de sesión como third-party. Un dominio propio compartido elimina esa limitación.
 - El `astro-engine` calcula la carta y los tránsitos; el backend no inventa posiciones.
 - No se guardan IPs, dominios, credenciales ni identificadores de infraestructura en la documentación.

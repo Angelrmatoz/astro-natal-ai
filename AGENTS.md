@@ -19,7 +19,8 @@ El backend se construye primero; el frontend consume contratos estables.
 - Frontend F1–F6 completos: registro con nacimiento, onboarding, carta, tránsitos, lecturas, perfil, navegación móvil, scrollbar temática y transiciones entre rutas.
 - Backend desplegado en Oracle Cloud con PostgreSQL de producción en Supabase.
 - Imágenes de backend y motor publicadas de forma privada en GHCR; el deploy se ejecuta al mergear a `main`.
-- Pendiente: despliegue del frontend en Vercel y endurecimiento post-MVP.
+- Frontend desplegado en Vercel con auto-deploy desde `main`; proyecto en `frontend/`.
+- Pendiente: endurecimiento post-MVP y dominio propio para frontend/API.
 
 ## Estructura
 
@@ -129,6 +130,8 @@ No poner lógica de negocio en controllers ni acceso a datos en services.
 - Login limitado con `LoginRateLimiter` (5 intentos / 15 min por correo e IP); registro con `RegistrationRateLimiter`.
 - Las lecturas de IA tienen cuota diaria (`ReadingQuotaService`); la generación no retiene una conexión de base de datos.
 - En producción, `app.auth.secure=true` y `app.auth.same-site=None`; el frontend y el backend están en dominios distintos. El backend usa `server.forward-headers-strategy=framework` detrás del proxy.
+- Nginx debe sobrescribir `X-Forwarded-For` con `$remote_addr`; no usar `$proxy_add_x_forwarded_for`, porque el cliente puede falsificar la IP y evadir los límites por IP.
+- El perfil `prod` usa `CORS_ALLOWED_ORIGINS` con el origen exacto del frontend. No usar comodines con `allowCredentials=true`.
 - Producción no devuelve stack traces (`spring.web.error.* = never`) y DevTools está desactivado.
 - PostgreSQL de desarrollo escucha solo en `127.0.0.1`; no publicar el motor ni la base en redes no confiables.
 
@@ -143,7 +146,8 @@ No poner lógica de negocio en controllers ni acceso a datos en services.
 - CI: `.github/workflows/backend-ci.yml`, jobs `backend-tests`, `engine-tests` y `frontend-tests`.
 - `backend-ci.yml` corre en PRs hacia `main`.
 - `.github/workflows/publish-images.yml` corre al mergear a `main`: publica backend y motor en GHCR privado y despliega en Oracle.
-- El deploy espera `/actuator/health` antes de considerarse exitoso.
+- Vercel despliega el frontend al mergear a `main`; el proyecto usa Root Directory `frontend` y `VITE_API_URL` como variable de build.
+- El deploy de Oracle espera `/actuator/health` antes de considerarse exitoso.
 - `main` requiere PR y los checks `backend-tests`, `engine-tests` y `frontend-tests`; reviews requeridos: `0`.
 - No hacer force-push ni borrar `main`.
 - Rama de trabajo: `dev`.
@@ -163,8 +167,7 @@ No poner lógica de negocio en controllers ni acceso a datos en services.
 
 ## Pendientes
 
-1. Desplegar el frontend en Vercel y fijar `VITE_API_URL` y `CORS_ALLOWED_ORIGINS`.
-2. Reemplazar el dominio temporal de la API por uno propio cuando corresponda.
-3. Si el motor va en otro host: `ASTRO_ENGINE_HOST=0.0.0.0` y `ASTRO_ENGINE_TOKEN`; mantenerlo en red privada.
-4. No desplegar ni crear recursos en la nube sin confirmación explícita.
-5. Hardening opcional post-MVP: verificación de correo, recuperación de contraseña, MFA, borrado/retención de datos y pinning de CI.
+1. Reemplazar el dominio temporal de la API por uno propio cuando corresponda.
+2. Si el motor va en otro host: `ASTRO_ENGINE_HOST=0.0.0.0` y `ASTRO_ENGINE_TOKEN`; mantenerlo en red privada.
+3. No desplegar ni crear recursos en la nube sin confirmación explícita.
+4. Hardening opcional post-MVP: verificación de correo, recuperación de contraseña, MFA, borrado/retención de datos y pinning de CI.

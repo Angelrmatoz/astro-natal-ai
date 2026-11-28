@@ -77,4 +77,11 @@ jobs:
           chmod 600 ~/.ssh/oracle
           ssh -i ~/.ssh/oracle -o StrictHostKeyChecking=accept-new \
             "$ORACLE_USER@$ORACLE_HOST" \
-            'cd /opt/astro-natal-ai && sudo docker compose pull backend engine && sudo docker compose up -d backend engine && curl -fsS http://127.0.0.1:8080/actuator/health'
+            'cd /opt/astro-natal-ai && \
+             sudo docker compose pull backend engine && \
+             sudo docker compose up -d backend engine && \
+             for attempt in $(seq 1 60); do \
+               if curl -fsS http://127.0.0.1:8080/actuator/health; then exit 0; fi; \
+               sleep 3; \
+             done; \
+             echo "backend no respondio a tiempo"; exit 1'
